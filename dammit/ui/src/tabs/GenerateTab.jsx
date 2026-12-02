@@ -24,6 +24,9 @@ import { Play, Pause, Sparkles, Trash, Upload, X, Refresh } from '../components/
 const MODE_INFO = {
   t2a: { label: 'Text → Audio', help: 'Describe a sound; get a new one.' },
   retake: { label: 'Retake', help: 'Drag over the input to mark regions to regenerate. Everything else is kept.' },
+  t2m: { label: 'Text → Music', help: 'Describe the music (genre, instruments, mood). Lyrics with [Verse]/[Chorus] tags, or [Instrumental].' },
+  cover: { label: 'Cover', help: 'Restyle the input from the prompt while keeping its structure. Cover strength = how many steps follow the input.' },
+  repaint: { label: 'Repaint', help: 'Drag over the input to mark ranges to regenerate; the rest is kept (level-matched).' },
   variation: { label: 'Variation', help: 'Mix noise into the input and denoise it again: a new take on the same sound. Strength is the share of noise: about 0.2 stays close, 0.8 and up is mostly new.' },
 };
 
@@ -40,7 +43,17 @@ const DEFAULT_FORM = {
   batch: 1,
   vramPreset: '',
   keepOriginal: true,
+  lyrics: '',
+  bpm: '',
+  keyscale: '',
+  timesignature: '',
+  language: '',
+  coverStrength: 0.5,
+  musicDuration: 30,
 };
+
+const INPUT_MODES = new Set(['retake', 'variation', 'cover', 'repaint']);
+const REGION_MODES = new Set(['retake', 'variation', 'repaint']);
 
 function seedText(s) { return s === '' || s == null ? 'random' : s; }
 
@@ -74,7 +87,7 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
     if (!pendingInput) return;
     setInput({ ...pendingInput, start: 0 });
     setRegions([]);
-    if (form.mode === 't2a') set({ mode: 'variation' });
+    if (!INPUT_MODES.has(mode)) set({ mode: modes.find((m) => INPUT_MODES.has(m)) || mode });
     clearPendingInput();
   }, [pendingInput]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -84,7 +97,10 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
   }, [models, form.model]);
   const maxS = model?.max_seconds || 20;
   const defaults = model?.defaults || {};
-  const needsInput = form.mode !== 't2a';
+  const modes = model?.modes || ['t2a'];
+  const mode = modes.includes(form.mode) ? form.mode : modes[0];
+  const needsInput = INPUT_MODES.has(mode);
+  const fields = new Set(model?.fields || []);
   const inputStart = Number(input?.start || 0);
   const inputLen = input ? Math.max(0, Math.min(maxS, (input.duration || 0) - inputStart)) : 0;
   const running = genJob.running;
@@ -95,13 +111,13 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
   if (!form.prompt.trim()) problems.push('Write a prompt');
   if (needsInput && !input) problems.push('Choose an input sound');
   const inWindow = regions.some(([a, b]) => Math.min(b, inputStart + inputLen) - Math.max(a, inputStart) > 0.02);
-  if (form.mode === 'retake' && !inWindow) problems.push(regions.length ? 'No region inside the used window' : 'Mark at least one region to retake');
+  if ((mode === 'retake' || mode === 'repaint') && !inWindow) problems.push(regions.length ? 'No region inside the used window' : 'Mark at least one region to retake');
 
   const submit = async () => {
     if (problems.length || running) return;
     const req = {
       model: model.key,
-      mode: form.mode,
+      mode,
       prompt: form.prompt,
       negative_prompt: form.negative == null ? undefined : form.negative,
       seed: form.seed === '' ? undefined : Number(form.seed),
@@ -110,15 +126,22 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
       vram_preset: form.vramPreset || undefined,
       batch: Number(form.batch) || 1,
     };
-    if (form.mode === 't2a') req.duration = Number(form.duration);
+    if (mode === 't2a') req.duration = Number(form.duration);
+    if (mode === 't2m') req.duration = Number(form.musicDuration);
+    if (fields.has('lyrics') && form.lyrics.trim()) req.lyrics = form.lyrics;
+    if (fields.has('bpm') && form.bpm !== '') req.bpm = Number(form.bpm);
+    if (fields.has('keyscale') && form.keyscale) req.keyscale = form.keyscale;
+    if (fields.has('timesignature') && form.timesignature) req.timesignature = form.timesignature;
+    if (fields.has('vocal_language') && form.language) req.vocal_language = form.language;
     if (needsInput) {
       req.input = { kind: input.kind, id: input.id, start: inputStart, end: inputStart + inputLen, name: input.name };
       // Regions are drawn in file time; the model sees only the crop window.
       const rel = regions
         .map(([a, b]) => [Math.max(a, inputStart) - inputStart, Math.min(b, inputStart + inputLen) - inputStart])
         .filter(([a, b]) => b - a > 0.02);
-      if (rel.length) req.regions = rel;
-      if (form.mode === 'variation') req.strength = Number(form.strength);
+      if (rel.length && REGION_MODES.has(mode)) req.regions = rel;
+      if (mode === 'variation') req.strength = Number(form.strength);
+      if (mode === 'cover') { req.cover_strength = Number(form.coverStrength); req.strength = Number(form.strength); }
       if (rel.length) req.keep_original = form.keepOriginal !== false;
     }
     await startGenerate(req);
@@ -131,6 +154,11 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
       negative: p.negative_prompt ?? null, duration: p.duration || form.duration,
       strength: p.strength ?? form.strength, steps: p.steps ?? '', cfg: p.cfg_scale ?? '',
       seed: p.seed ?? '',
+      lyrics: p.lyrics && p.lyrics !== '[Instrumental]' ? p.lyrics : '',
+      bpm: p.bpm ?? '', keyscale: p.keyscale ?? '', timesignature: p.timesignature ?? '',
+      language: p.vocal_language && p.vocal_language !== 'unknown' ? p.vocal_language : '',
+      musicDuration: p.mode === 't2m' ? (p.duration || form.musicDuration) : form.musicDuration,
+      coverStrength: p.cover_strength ?? form.coverStrength,
     });
     if (g.input) {
       setInput({ kind: g.input.kind, id: g.input.id, name: g.input.label, duration: g.input.file_duration, start: g.input.start || 0 });
@@ -142,7 +170,7 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
   const useAsInput = (g) => {
     setInput({ kind: 'generation', id: g.id, name: g.params?.prompt?.slice(0, 60) || g.id, duration: g.duration, start: 0 });
     setRegions([]);
-    if (form.mode === 't2a') set({ mode: 'variation' });
+    if (!INPUT_MODES.has(mode)) set({ mode: modes.find((m) => INPUT_MODES.has(m)) || mode });
   };
 
   const remove = async (g) => {
@@ -163,7 +191,7 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
       const up = await gen.uploadInput(f);
       setInput({ kind: 'upload', id: up.id, name: up.name, duration: up.duration, start: 0 });
       setRegions([]);
-      if (form.mode === 't2a') set({ mode: 'variation' });
+      if (!INPUT_MODES.has(mode)) set({ mode: modes.find((m) => INPUT_MODES.has(m)) || mode });
     } catch (err) { onError(err.message); }
   };
 
@@ -195,20 +223,20 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
         {model?.description && <p className="dm-small dm-muted dm-gen-desc">{model.description}</p>}
 
         <div className="dm-segmented dm-gen-modes">
-          {(model?.modes || ['t2a']).map((m) => (
-            <button key={m} className={`dm-seg ${form.mode === m ? 'dm-seg--active' : ''}`} onClick={() => set({ mode: m })}>
+          {modes.map((m) => (
+            <button key={m} className={`dm-seg ${mode === m ? 'dm-seg--active' : ''}`} onClick={() => set({ mode: m })}>
               {MODE_INFO[m]?.label || m}
             </button>
           ))}
         </div>
-        <p className="dm-small dm-muted">{MODE_INFO[form.mode]?.help}</p>
+        <p className="dm-small dm-muted">{MODE_INFO[mode]?.help}</p>
 
         <label className="dm-field">
           <span>Prompt</span>
           <textarea
             className="dm-input dm-gen-prompt"
             rows={4}
-            placeholder={form.mode === 't2a'
+            placeholder={mode === 't2m' ? 'Tense cinematic underscore, low strings ostinato, distant taiko hits, no vocals.' : mode === 't2a'
               ? 'A heavy wooden door slams shut in a stone stairwell, short natural reverb.'
               : 'Describe the sound you want the result to be.'}
             value={form.prompt}
@@ -253,11 +281,11 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
                   duration={input.duration}
                   regions={regions}
                   onChange={setRegions}
-                  tone={form.mode}
+                  tone={mode}
                   window={input.duration > maxS ? [inputStart, inputStart + inputLen] : null}
                 />
                 <div className="dm-row dm-small dm-muted">
-                  {form.mode === 'retake'
+                  {(mode === 'retake' || mode === 'repaint')
                     ? (regions.length ? `${regions.length} region(s) will be regenerated` : 'Drag over the waveform to mark what to regenerate')
                     : (regions.length ? `Variation only inside ${regions.length} region(s)` : 'Whole clip (drag to limit it to regions)')}
                   <span className="dm-spacer" />
@@ -280,17 +308,46 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
         )}
 
         <div className="dm-gen-params">
-          {form.mode === 't2a' && (
+          {mode === 't2m' && (
+            <label className="dm-field">
+              <span>Duration <b className="dm-mono">{Number(form.musicDuration).toFixed(0)}s</b></span>
+              <input type="range" min={5} max={maxS} step={1} value={form.musicDuration} onChange={(e) => set({ musicDuration: Number(e.target.value) })} />
+            </label>
+          )}
+          {mode === 't2a' && (
             <label className="dm-field">
               <span>Duration <b className="dm-mono">{Number(form.duration).toFixed(1)}s</b></span>
               <input type="range" min={0.5} max={maxS} step={0.5} value={form.duration} onChange={(e) => set({ duration: Number(e.target.value) })} />
             </label>
           )}
-          {form.mode === 'variation' && (
+          {(mode === 'variation' || mode === 'cover') && (
             <label className="dm-field">
-              <span>Strength (noise) <b className="dm-mono">{Number(form.strength).toFixed(2)}</b></span>
+              <span>{mode === 'cover' ? 'Noise' : 'Strength (noise)'} <b className="dm-mono">{Number(form.strength).toFixed(2)}</b></span>
               <input type="range" min={0.05} max={1} step={0.05} value={form.strength} onChange={(e) => set({ strength: Number(e.target.value) })} />
             </label>
+          )}
+          {mode === 'cover' && (
+            <label className="dm-field">
+              <span>Cover strength <b className="dm-mono">{Number(form.coverStrength).toFixed(2)}</b></span>
+              <input type="range" min={0} max={1} step={0.05} value={form.coverStrength} onChange={(e) => set({ coverStrength: Number(e.target.value) })} />
+            </label>
+          )}
+          {fields.has('lyrics') && (
+            <label className="dm-field"><span>Lyrics</span>
+              <textarea className="dm-input dm-small" rows={3} placeholder={defaults.lyrics || '[Instrumental]'} value={form.lyrics} onChange={(e) => set({ lyrics: e.target.value })} />
+            </label>
+          )}
+          {(fields.has('bpm') || fields.has('keyscale')) && (
+            <div className="dm-gen-grid">
+              {fields.has('bpm') && <label className="dm-field"><span>BPM</span>
+                <input className="dm-input dm-input-sm" type="number" min={30} max={300} placeholder="auto" value={form.bpm} onChange={(e) => set({ bpm: e.target.value })} /></label>}
+              {fields.has('keyscale') && <label className="dm-field"><span>Key</span>
+                <input className="dm-input dm-input-sm" placeholder="D minor" value={form.keyscale} onChange={(e) => set({ keyscale: e.target.value })} /></label>}
+              {fields.has('timesignature') && <label className="dm-field"><span>Time sig</span>
+                <input className="dm-input dm-input-sm" placeholder={defaults.timesignature || '4'} value={form.timesignature} onChange={(e) => set({ timesignature: e.target.value })} /></label>}
+              {fields.has('vocal_language') && <label className="dm-field"><span>Vocal lang</span>
+                <input className="dm-input dm-input-sm" placeholder="en / zh / …" value={form.language} onChange={(e) => set({ language: e.target.value })} /></label>}
+            </div>
           )}
           <div className="dm-gen-grid">
             <label className="dm-field"><span>Steps</span>

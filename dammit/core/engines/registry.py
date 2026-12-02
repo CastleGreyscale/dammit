@@ -44,6 +44,7 @@ def public_models(models: dict[str, dict[str, Any]], models_root: str | None) ->
             "sample_rate": e.get("sample_rate"),
             "max_seconds": e.get("max_seconds"),
             "defaults": e.get("defaults", {}),
+            "fields": e.get("fields", []),
             "size_gb": e.get("size_gb"),
             "enabled": e.get("enabled", True),
             "installed": not missing,
@@ -67,6 +68,7 @@ def missing_components(entry: dict[str, Any], models_root: str | None) -> list[s
     for key in ("tokenizer", "processor"):
         if entry.get(key):
             parts.append(entry[key])
+    parts.extend(entry.get("extra_configs", {}).values())
     for comp in parts:
         base = root / comp.get("model_id", primary)
         pattern = comp["pattern"]

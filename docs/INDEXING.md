@@ -109,6 +109,8 @@ The penalty is applied to text queries only. On audio→audio "Similar" queries 
 
 Through the real `Searcher` on 8 queries, the old setup scored 0.38 semantic and 0.61 hybrid. The new one scores **0.74** and **0.85**. The settings are `search.text_template` and `search.text_length_penalty`; set the penalty to 0 to turn it off.
 
+**Metadata.** The FTS query drops stopwords and trims plurals ("footsteps*" would miss "footstep"). When the all-words AND finds fewer than 20 files, OR matches are appended below the AND matches. Why: "footstep on wet pavement" used to match nothing, because "pavement" never occurs in BOOM, so hybrid fell back to pure CLAP and put *Goat Chew* first.
+
 Still weak: queries the library barely covers in isolation, such as "baby crying" and "telephone ringing", and "distant X", where CLAP prefers ambiences that contain X.
 
 ## Not yet

@@ -23,7 +23,9 @@ import numpy as np
 from dammit.paths import DATA_DIR
 
 UPLOAD_RE = re.compile(r"^[0-9a-f]{16}\.[a-z0-9]{1,5}$")
-UPLOAD_EXTS = {".wav", ".wave", ".bwf", ".aif", ".aiff", ".flac", ".mp3", ".ogg"}
+UPLOAD_EXTS = {".wav", ".wave", ".bwf", ".aif", ".aiff", ".flac", ".mp3", ".ogg",
+               # video: the Match tab extracts its audio track (PyAV)
+               ".mp4", ".mov", ".mkv", ".webm", ".m4v"}
 
 
 def uploads_dir() -> Path:

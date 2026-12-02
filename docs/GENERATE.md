@@ -66,6 +66,20 @@ After the changes, same door, seed 11, 30 steps:
 
 Every output is exactly the input's length (266,591 samples). Strength now behaves as a smooth control up to about 0.6, and drops off between 0.6 and 0.8. That makes 0.8 and above "new sound, same prompt" territory, and 0.6 is a sensible default.
 
+## ACE-Step 1.5 (music)
+
+There are two registry entries on one runner (`core/engines/ace_step.py`):
+- `ace15_turbo`: text→music, 8 steps, no CFG.
+- `ace15_base`: text→music, cover and repaint, 50 steps with CFG 4.
+
+The weights (10.5 GB) are `ACE-Step/Ace-Step1.5` (turbo DiT, Qwen3-Embedding-0.6B, VAE, silence_latent) and `ACE-Step/acestep-v15-base`. The 1.7B "5Hz LM" isn't used.
+
+- **Measured:** the whole model fits on the GPU (5.9 GB, 7.8 GB peak), so the entry's `vram_preset` is `none`.
+  - Turbo loads in about 2 s and makes 30 s of music in 1.3 s (20 s in 1.2 s).
+  - Base repaint and cover take about 4.6–5.4 s for 20–30 s of audio.
+- **VAE:** nearly sample-faithful. A click train lands 3–4 samples late, with waveform correlation 0.93, so it needs no lead correction.
+- **Gain:** the pipeline normalises every output to −1 dBFS. In a repaint that adds a loud stab, the kept spans came back at 0.36× level (correlation 0.997). The runner fits a least-squares gain on the kept spans, then splices the original back. A real repaint's kept span now matches the source exactly (max abs difference 0.0).
+
 ## Adding a model family
 
 1. Add an entry to `models.json` with `runner`, `modes`, `max_seconds` and `defaults`, plus FUK's `components`/`tokenizer` shape.

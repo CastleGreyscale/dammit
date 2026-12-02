@@ -19,8 +19,9 @@ from dammit.core.task import TaskContext
 
 
 def _runner_classes() -> dict[str, type]:
+    from dammit.core.engines.ace_step import AceStepRunner
     from dammit.core.engines.ltx2_audio import LTX2AudioRunner
-    return {LTX2AudioRunner.family: LTX2AudioRunner}
+    return {LTX2AudioRunner.family: LTX2AudioRunner, AceStepRunner.family: AceStepRunner}
 
 
 class GenerateService:

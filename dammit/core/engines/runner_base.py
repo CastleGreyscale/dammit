@@ -53,10 +53,14 @@ class AudioRunner:
         seen: set[int] = set()
         total = max(1, int(total_steps))
 
-        def hooked(scheduler, latents, progress_id, *args, **kw):
+        def hooked(*args, **kw):
+            # Pipelines differ in what they pass positionally (LTX: latents;
+            # ACE-Step: everything as keywords), so take progress_id from
+            # wherever it is: BasePipeline.step(scheduler, latents, progress_id, …).
             if ctx.cancelled():
                 raise JobCancelled()
-            out = original(scheduler, latents, progress_id, *args, **kw)
+            out = original(*args, **kw)
+            progress_id = kw.get("progress_id", args[2] if len(args) > 2 else len(seen))
             if progress_id not in seen:
                 seen.add(progress_id)
                 ctx.progress(len(seen), total, f"denoising {len(seen)}/{total}")

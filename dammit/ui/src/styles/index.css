@@ -3,6 +3,7 @@
 @import './components.css';
 @import './library.css';
 @import './generate.css';
+@import './match.css';
 @import './job-modal.css';
 
 *, *::before, *::after { box-sizing: border-box; }

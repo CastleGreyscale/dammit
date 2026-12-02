@@ -30,6 +30,7 @@ from dammit.core.engines.registry import load_models
 # pipeline name in models.json -> (module, class)
 PIPELINES: dict[str, tuple[str, str]] = {
     "ltx2": ("diffsynth.pipelines.ltx2_audio_video", "LTX2AudioVideoPipeline"),
+    "ace_step": ("diffsynth.pipelines.ace_step", "AceStepPipeline"),
 }
 
 # FUK found that torch 2.9+cu130 only parses the deprecated spelling, despite
@@ -205,12 +206,14 @@ class DiffSynthBackend:
                 "device": "cuda",
                 "model_configs": self.build_model_configs(entry, preset_name, ModelConfig),
             }
-            for extra in ("tokenizer", "processor"):
-                if entry.get(extra):
-                    spec = entry[extra]
-                    kwargs[f"{extra}_config"] = ModelConfig(
-                        model_id=spec.get("model_id", entry["model_id"]),
-                        origin_file_pattern=spec["pattern"])
+            # tokenizer/processor are FUK's names; extra_configs covers pipelines
+            # with other from_pretrained kwargs (ACE-Step: text_tokenizer_config,
+            # silence_latent_config). Unknown kwargs are filtered out below.
+            extras = {f"{k}_config": entry[k] for k in ("tokenizer", "processor") if entry.get(k)}
+            extras.update(entry.get("extra_configs", {}))
+            for name, spec in extras.items():
+                kwargs[name] = ModelConfig(model_id=spec.get("model_id", entry["model_id"]),
+                                           origin_file_pattern=spec["pattern"])
             if self.presets()[preset_name].get("config"):
                 buffer = float(self.presets()[preset_name].get(
                     "buffer_gb", self.vram_cfg.get("buffer_gb", 6)))

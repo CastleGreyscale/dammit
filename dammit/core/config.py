@@ -50,6 +50,15 @@ BUILTIN_DEFAULTS: dict[str, Any] = {
         "text_template": "This is a sound of {}",
         "text_length_penalty": 0.03,
     },
+    "match": {
+        "source_roots": ["/home/brad/ai/fuk/fuk/cache"],
+        "sessions_dir": "",
+        "max_seconds": 300,
+        "candidates": 8,
+        "tail_s": 1.5,
+        "generate_model": "ltx25_audio",
+        "generate_strength": 0.45,
+    },
     "generate": {
         "outputs_dir": "",
         "vram": {

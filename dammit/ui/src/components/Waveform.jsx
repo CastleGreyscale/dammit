@@ -7,6 +7,7 @@ import { player, useAudition } from '../hooks/useAudition';
 
 export default function Waveform({
   fileId, duration, buckets = 200, height = 32, matchT = null, interactive = true, className = '',
+  normalize = false,
 }) {
   const canvasRef = useRef(null);
   const [peaks, setPeaks] = useState(null);
@@ -50,12 +51,21 @@ export default function Waveform({
     }
     const n = peaks.length;
     const barW = w / n;
+    // normalize: scale to the file's own peak, for quiet material (a -35 dB
+    // scratch track is a flat line at absolute scale). Capped at +30 dB so
+    // silence stays silence.
+    let scale = 1;
+    if (normalize) {
+      let m = 0;
+      for (const [lo, hi] of peaks) m = Math.max(m, Math.abs(lo), Math.abs(hi));
+      scale = m > 0 ? Math.min(1 / m, 31.6) : 1;
+    }
     const split = progress == null ? -1 : progress * w;
     for (let i = 0; i < n; i++) {
       const [lo, hi] = peaks[i];
       const x = i * barW;
-      const top = mid - Math.max(hi, 0.004) * mid;
-      const bot = mid - Math.min(lo, -0.004) * mid;
+      const top = mid - Math.max(hi * scale, 0.004) * mid;
+      const bot = mid - Math.min(lo * scale, -0.004) * mid;
       ctx.fillStyle = x < split ? played : idle;
       ctx.fillRect(x, top, Math.max(1, barW - (barW > 2 ? 0.5 : 0)), Math.max(1, bot - top));
     }
@@ -68,7 +78,7 @@ export default function Waveform({
       ctx.fillStyle = '#fff';
       ctx.fillRect(split, 0, 1, h);
     }
-  }, [peaks, progress, matchT, duration, height]);
+  }, [peaks, progress, matchT, duration, height, normalize]);
 
   const onClick = (e) => {
     if (!interactive || !duration) return;

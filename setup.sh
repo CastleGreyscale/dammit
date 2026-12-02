@@ -215,6 +215,17 @@ cat > dammit/config/defaults.json.template << 'EOL'
     "text_length_penalty": 0.03
   },
 
+  "match": {
+    "source_roots": ["/home/brad/ai/fuk/fuk/cache"],
+    "_source_roots_comment": "Folders scanned for AV generations to match: generated.wav sidecars (preferred) and videos with an audio track. FUK's metadata.json prompt is read when present.",
+    "sessions_dir": "",
+    "max_seconds": 300,
+    "candidates": 8,
+    "tail_s": 1.5,
+    "generate_model": "ltx25_audio",
+    "generate_strength": 0.45
+  },
+
   "generate": {
     "outputs_dir": "",
     "_outputs_dir_comment": "Where generations are written (one folder each: audio.wav + metadata.json). Empty = dammit/ui/data/generations.",
@@ -271,6 +282,117 @@ cat > dammit/config/models.json.template << 'EOL'
       "duration": 5.0,
       "strength": 0.6,
       "negative_prompt": "silent or muted audio, distorted audio, clipping, crackling artifacts, robotic, metallic artifacts, muffled, low quality, background music"
+    },
+    "enabled": true
+  },
+  "_ace_comment": "ACE-Step 1.5 (music). Download into models_root: ACE-Step/Ace-Step1.5 (acestep-v15-turbo/, Qwen3-Embedding-0.6B/, vae/, about 6 GB; the 1.7B 5Hz LM is not needed) and ACE-Step/acestep-v15-base (4.8 GB). Fits on a 24 GB card whole, so vram_preset 'none'.",
+  "ace15_turbo": {
+    "label": "ACE-Step 1.5 Turbo (music)",
+    "description": "Text to music in seconds: 8 steps, about 1.3 s for 30 s of audio on a 4090. Captions plus optional lyrics ([Instrumental] for none), BPM and key.",
+    "model_id": "ACE-Step/Ace-Step1.5",
+    "pipeline": "ace_step",
+    "runner": "ace_step",
+    "sample_rate": 48000,
+    "max_seconds": 240,
+    "vram_preset": "none",
+    "extra_configs": {
+      "text_tokenizer_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "Qwen3-Embedding-0.6B/"
+      },
+      "silence_latent_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "acestep-v15-turbo/silence_latent.pt"
+      }
+    },
+    "fields": [
+      "lyrics",
+      "bpm",
+      "keyscale",
+      "timesignature",
+      "vocal_language"
+    ],
+    "modes": [
+      "t2m"
+    ],
+    "size_gb": 6.3,
+    "components": [
+      {
+        "pattern": "acestep-v15-turbo/model.safetensors"
+      },
+      {
+        "pattern": "Qwen3-Embedding-0.6B/model.safetensors"
+      },
+      {
+        "pattern": "vae/diffusion_pytorch_model.safetensors"
+      }
+    ],
+    "defaults": {
+      "steps": 8,
+      "cfg_scale": 1.0,
+      "shift": 3.0,
+      "duration": 30,
+      "lyrics": "[Instrumental]",
+      "timesignature": "4",
+      "vocal_language": "unknown"
+    },
+    "enabled": true
+  },
+  "ace15_base": {
+    "label": "ACE-Step 1.5 Base (music, cover, repaint)",
+    "description": "Undistilled ACE-Step: 50 steps with CFG. Text to music, cover (restyle an input while keeping its structure) and repaint (regenerate time ranges of a track).",
+    "model_id": "ACE-Step/acestep-v15-base",
+    "pipeline": "ace_step",
+    "runner": "ace_step",
+    "sample_rate": 48000,
+    "max_seconds": 240,
+    "vram_preset": "none",
+    "extra_configs": {
+      "text_tokenizer_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "Qwen3-Embedding-0.6B/"
+      },
+      "silence_latent_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "acestep-v15-turbo/silence_latent.pt"
+      }
+    },
+    "fields": [
+      "lyrics",
+      "bpm",
+      "keyscale",
+      "timesignature",
+      "vocal_language"
+    ],
+    "modes": [
+      "t2m",
+      "cover",
+      "repaint"
+    ],
+    "size_gb": 6.3,
+    "components": [
+      {
+        "pattern": "model.safetensors"
+      },
+      {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "Qwen3-Embedding-0.6B/model.safetensors"
+      },
+      {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "vae/diffusion_pytorch_model.safetensors"
+      }
+    ],
+    "defaults": {
+      "steps": 50,
+      "cfg_scale": 4.0,
+      "shift": 3.0,
+      "duration": 30,
+      "lyrics": "[Instrumental]",
+      "timesignature": "4",
+      "vocal_language": "unknown",
+      "cover_strength": 0.5,
+      "strength": 0.9
     },
     "enabled": true
   }

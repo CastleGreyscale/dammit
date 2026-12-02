@@ -438,14 +438,28 @@ class Catalog:
                  f"LEFT JOIN meta m ON m.file_id=f.id WHERE {where} "
                  f"ORDER BY f.filename COLLATE NOCASE LIMIT ?")
             return [(r[0], 0.0) for r in c.execute(q, [*params, limit])]
-        # Every token must match (implicit AND), each as a prefix.
-        match = " ".join('"' + t.replace('"', '""') + '"*' for t in tokens)
+        # Every token must match (implicit AND), each as a prefix. If that
+        # finds too little, add OR matches after it, still bm25-ranked so files
+        # matching more words come first. Why: an all-words AND dies on any
+        # word the library never uses. On BOOM ONE, "footstep on wet pavement"
+        # matched nothing ("pavement" appears nowhere), and hybrid then fell
+        # back to pure CLAP, which ranked "Goat Chew" first.
+        terms = _query_terms(tokens)
+        out = self._fts_run(" ".join(terms), where, params, limit)
+        if len(out) < min(limit, 20) and len(terms) > 1:
+            seen = {fid for fid, _ in out}
+            for fid, sc in self._fts_run(" OR ".join(terms), where, params, limit):
+                if fid not in seen and len(out) < limit:
+                    out.append((fid, sc - 1000.0))       # always below the AND matches
+        return out
+
+    def _fts_run(self, match: str, where: str, params: list, limit: int) -> list[tuple[int, float]]:
         q = (f"SELECT f.id, bm25(files_fts, 2.0, 3.0, 3.0, 2.0, 1.0, 0.5) AS score "
              f"FROM files_fts JOIN files f ON f.id=files_fts.rowid "
              f"JOIN roots r ON r.id=f.root_id LEFT JOIN meta m ON m.file_id=f.id "
              f"WHERE files_fts MATCH ? AND {where} ORDER BY score LIMIT ?")
         # bm25 is lower-is-better; negate so callers see higher-is-better.
-        return [(r[0], -r[1]) for r in c.execute(q, [match, *params, limit])]
+        return [(r[0], -r[1]) for r in self.conn().execute(q, [match, *params, limit])]
 
     def suggest_ucs(self, text: str, limit: int = 8) -> list[dict[str, str]]:
         """UCS categories whose names/synonyms match any query token."""
@@ -634,6 +648,24 @@ class Catalog:
             " ORDER BY e.shard_id, e.row",
             (model_id,)))
         return shards, rows
+
+
+_STOPWORDS = frozenset(
+    ["a", "an", "and", "at", "by", "for", "from", "in", "into", "of", "off", "on", "onto", "or", "over", "the", "then", "through", "to", "under", "up", "with", "without", "sound", "sounds", "noise"])
+
+
+def _query_terms(tokens: list[str]) -> list[str]:
+    """FTS prefix terms: stopwords dropped (unless that leaves nothing), plurals trimmed.
+
+    "footsteps*" would miss "footstep", while "footstep*" matches both.
+    """
+    kept = [t for t in tokens if t.lower() not in _STOPWORDS] or tokens
+    out = []
+    for t in kept:
+        if len(t) > 4 and t.endswith("s") and not t.endswith("ss"):
+            t = t[:-1]
+        out.append('"' + t.replace('"', '""') + '"*')
+    return out
 
 
 def _fts_filename(name: str) -> str:

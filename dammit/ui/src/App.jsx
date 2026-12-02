@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import LibraryTab from './tabs/LibraryTab';
 import GenerateTab from './tabs/GenerateTab';
+import MatchTab from './tabs/MatchTab';
 import PlaceholderTab from './tabs/PlaceholderTab';
 import Footer from './components/Footer';
 import JobModal from './components/JobModal';
@@ -16,6 +17,7 @@ import { useJob } from './hooks/useJob';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import * as lib from './utils/libraryApi';
 import * as gen from './utils/generateApi';
+import * as match from './utils/matchApi';
 
 export default function App() {
   const [activeTab, setActiveTab] = useLocalStorage('dammit_active_tab', 'library');
@@ -34,6 +36,7 @@ export default function App() {
 
   const indexJob = useJob({ onDone: refreshStatus });
   const genJob = useJob();
+  const matchJob = useJob();
   const [pendingInput, setPendingInput] = useState(null);
 
   // Initial load; reattach to jobs left running by a previous page.
@@ -43,6 +46,10 @@ export default function App() {
       if (s.running_job) indexJob.attach(s.running_job);
     }).catch((e) => setServerError(e.message));
     gen.getModels().then((m) => { if (m.running_job) genJob.attach(m.running_job); }).catch(() => {});
+    match.getSources().then((m) => {
+      const running = Object.values(m.running || {});
+      if (running.length) matchJob.attach(running[0]);
+    }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startGenerate = useCallback(async (req) => {
@@ -54,15 +61,24 @@ export default function App() {
     }
   }, [genJob]);
 
+  const startMatchJob = useCallback(async (promise) => {
+    try {
+      const r = await promise;
+      matchJob.attach(r.job_id);
+    } catch (e) {
+      setServerError(e.message);
+    }
+  }, [matchJob]);
+
   const sendToGenerate = useCallback((file) => {
     setPendingInput({ kind: 'library', id: file.id, name: file.filename, duration: file.duration });
     setActiveTab('generate');
   }, [setActiveTab]);
 
   // The footer follows whichever job is running, else whichever finished last.
-  const footer = genJob.running ? genJob
-    : indexJob.running ? indexJob
-      : ((genJob.job?.updated_at || 0) > (indexJob.job?.updated_at || 0) ? genJob : indexJob);
+  const all = [genJob, matchJob, indexJob];
+  const footer = all.find((j) => j.running)
+    || all.reduce((a, b) => ((b.job?.updated_at || 0) > (a.job?.updated_at || 0) ? b : a));
 
   // Keep counts fresh while a job runs.
   useEffect(() => {
@@ -98,6 +114,8 @@ export default function App() {
             startIndexJob={startIndexJob}
             onSendToGenerate={sendToGenerate}
           />
+        ) : activeTab === 'match' ? (
+          <MatchTab matchJob={matchJob} startJob={startMatchJob} onError={setServerError} />
         ) : activeTab === 'generate' ? (
           <GenerateTab
             genJob={genJob}

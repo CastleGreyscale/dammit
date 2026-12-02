@@ -8,8 +8,8 @@ do what FUK does.
 - `dammit/core/` — no web code. `index/` (catalog, scanner, metadata, ucs,
   fields, embedder, embed_job, vectors, search), `engines/` (M2: registry,
   diffsynth_backend, runner_base, `<family>.py` runners, generations store,
-  inputs, service), `audio_io.py`, `config.py`, `task.py`. Later: `match/`
-  (M3), `mix/` (M4).
+  inputs, service), `match/` (M3: media, separate, events, matcher, render,
+  session, service), `audio_io.py`, `config.py`, `task.py`. Later: `mix/` (M4).
 - `dammit/ui/` — FastAPI server **and** the React app (same as FUK).
   `dammit_web_server.py` (core routes), `jobs.py` (job records/SSE/capture),
   `*_endpoints.py` feature routes, `src/` React.
@@ -74,3 +74,12 @@ do what FUK does.
 - Variation `strength` is the starting sigma, not DiffSynth's raw
   denoising_strength (LTX's shifted schedule makes raw ≥0.5 ≈ pure noise).
 - Generation ids match `GEN_ID_RE` before any path is built.
+
+## Match invariants (M3)
+- Sessions, stems and renders are 48 kHz float on the source timeline;
+  render output length == source length. Don't introduce offsets.
+- The bed is event id −1 (keep/swap only). Event ids are stable (`next_event_id`).
+- Sources are referenced by hashed path id (`media.source_id`), never by path;
+  `/api/match/sources` must not return paths.
+- No embeddings → analysis skips CLAP entirely (the suite relies on this: no
+  model load in tests).

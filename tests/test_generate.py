@@ -465,3 +465,87 @@ def test_generate_api(tmp_path, monkeypatch, library):
         server.library.catalog.close()
         for mod in [m for m in sys.modules if m.startswith("dammit.")]:
             del sys.modules[mod]
+
+
+# ----------------------------------------------------------------------------- ACE-Step
+ACE = {
+    "label": "ACE", "model_id": "ACE-Step/acestep-v15-base", "pipeline": "ace_step", "runner": "ace_step",
+    "modes": ["t2m", "cover", "repaint"], "max_seconds": 240, "vram_preset": "none",
+    "components": [{"pattern": "model.safetensors"}],
+    "defaults": {"steps": 6, "cfg_scale": 4.0, "lyrics": "[Instrumental]", "cover_strength": 0.5, "strength": 0.9},
+}
+
+
+class FakeAcePipe:
+    """Mimics AceStepPipeline: returns audio normalised to -1 dBFS like the real one."""
+
+    def __init__(self):
+        self.vae = SimpleNamespace(sampling_rate=48000)
+        self.calls = []
+        self.vram_management_enabled = False
+
+    def step(self, scheduler, progress_id=0, **kw):
+        return None
+
+    def __call__(self, **kw):
+        import torch
+        self.calls.append(kw)
+        for i in range(kw["num_inference_steps"]):
+            self.step(None, progress_id=i)
+        n = int(kw["duration"] * 48000)
+        if kw.get("src_audio") is not None:
+            out = kw["src_audio"].clone()[:, :n]
+            for s, e in kw.get("repainting_ranges") or []:
+                out[:, int(s * 48000):int(e * 48000)] = 0.9       # loud repainted span
+        else:
+            out = torch.full((2, n), 0.5)
+        return out * (0.891 / out.abs().max())
+
+
+class FakeAceBackend(FakeBackend):
+    def __init__(self):
+        self.pipe = FakeAcePipe()
+        self.presets_seen = []
+
+    def get_pipeline(self, key, preset=None):
+        self.presets_seen.append(preset)
+        return self.pipe
+
+
+def test_fit_gain():
+    from dammit.core.engines.ace_step import fit_gain
+    rng = np.random.default_rng(1)
+    orig = rng.normal(0, 0.1, (2, 48000)).astype(np.float32)
+    keep = np.ones(48000, np.float32)
+    assert fit_gain(orig * 0.36, orig, keep) == pytest.approx(1 / 0.36, rel=1e-4)
+    assert fit_gain(orig * 0.0, orig, keep) == pytest.approx(1.0)        # degenerate -> rms fallback guard
+
+
+def test_ace_runner_modes():
+    from dammit.core.engines.ace_step import AceStepRunner
+    be = FakeAceBackend()
+    r = AceStepRunner(be)
+    res = r.generate("ace", ACE, {"mode": "t2m", "prompt": "dark strings", "duration": 2, "bpm": 90}, Ctx())
+    kw = be.pipe.calls[-1]
+    assert kw["task_type"] == "text2music" and kw["duration"] == 5            # min 5 s
+    assert kw["lyrics"] == "[Instrumental]" and kw["bpm"] == 90 and kw["num_inference_steps"] == 6
+    assert be.presets_seen[-1] == "none"                                      # entry default preset
+    assert res.sample_rate == 48000
+
+    rng = np.random.default_rng(2)
+    src = inputs_mod.InputAudio(samples=rng.normal(0, 0.05, (1, 96000 * 6)).astype(np.float32),
+                                sample_rate=96000, source={"kind": "upload", "id": "x"})
+    res = r.generate("ace", ACE, {"mode": "repaint", "prompt": "x", "regions": [[2, 3]]}, Ctx(), input_audio=src)
+    kw = be.pipe.calls[-1]
+    assert kw["task_type"] == "repaint" and kw["repainting_ranges"] == [(2.0, 3.0)]
+    assert tuple(kw["src_audio"].shape) == (2, 6 * 48000)                     # resampled, stereo
+    # outside the region the original level is restored (fake pipe scaled everything down)
+    orig48 = kw["src_audio"].numpy()
+    assert np.allclose(res.audio[:, :int(1.9 * 48000)], orig48[:, :int(1.9 * 48000)], atol=1e-5)
+    assert res.params["fitted_gain_db"] > 0
+
+    r.generate("ace", ACE, {"mode": "cover", "prompt": "x", "cover_strength": 0.3}, Ctx(), input_audio=src)
+    kw = be.pipe.calls[-1]
+    assert kw["task_type"] == "cover" and kw["audio_cover_strength"] == 0.3 and kw["denoising_strength"] == 0.9
+    with pytest.raises(ValueError):
+        r.generate("ace", ACE, {"mode": "repaint", "prompt": "x"}, Ctx(), input_audio=src)

@@ -42,7 +42,12 @@ def test_fts_basic(catalog, cfg, ucs, library):
     scan_library(catalog, cfg, TaskContext(), ucs)
     assert len(_ids(catalog, "door")) == 2               # description + UCS category
     assert len(_ids(catalog, "slam")) == 2
-    assert len(_ids(catalog, "oak slam")) == 1           # AND across tokens
+    oak = _ids(catalog, "oak")
+    assert len(oak) == 1
+    # AND matches rank first; OR matches follow only below them (small result sets)
+    assert _ids(catalog, "oak slam")[0] == oak[0]
+    scores = dict(catalog.search_fts("oak slam", None))
+    assert sum(1 for v in scores.values() if v > -500) == 1
     assert len(_ids(catalog, "DOORWood")) == 1           # CatID
     assert len(_ids(catalog, "wood")) == 1               # split CatID / subcategory
     assert len(_ids(catalog, "pist")) == 1               # prefix
@@ -200,3 +205,13 @@ def test_text_query_averages_template(indexed):
     assert np.isclose(np.linalg.norm(v), 1.0)
     searcher.cfg["search"]["text_template"] = ""
     assert np.allclose(searcher._text_query("door")[0], emb.embed_text(["door"])[0], atol=1e-6)
+
+
+def test_fts_stopwords_plurals_and_or_fallback(catalog, cfg, ucs, library):
+    cfg["library_roots"] = [{"path": str(library), "label": "BOOM"}]
+    scan_library(catalog, cfg, TaskContext(), ucs)
+    assert len(_ids(catalog, "slams")) == 2                 # plural trimmed: matches "slam"
+    assert _ids(catalog, "the oak slam")[0] == _ids(catalog, "oak")[0]   # stopword dropped
+    # "oak" + an unknown word: AND finds nothing, OR fallback still returns the oak file first
+    ids = _ids(catalog, "oak pavement")
+    assert ids and ids[0] == _ids(catalog, "oak")[0]

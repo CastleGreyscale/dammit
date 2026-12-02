@@ -2,16 +2,6 @@
  * Placeholder for tabs whose milestone hasn't landed yet.
  */
 const PLANS = {
-  match: {
-    title: 'Match',
-    milestone: 'M3',
-    points: [
-      'Load scratch audio or a FUK generation (its generated.wav sidecar).',
-      'Separate dialogue / effects / ambience, then detect sound events.',
-      'Match each event against the library with CLAP, window by window.',
-      'Swap in the BOOM file (onset-aligned, loudness-matched), or use it to condition a diffusion variation.',
-    ],
-  },
   mix: {
     title: 'Mix',
     milestone: 'M4',
