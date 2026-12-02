@@ -1,0 +1,25 @@
+@import './variables.css';
+@import './layout.css';
+@import './components.css';
+@import './library.css';
+@import './job-modal.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; }
+::selection { background: var(--color-accent-dim); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--color-gray-700); border-radius: 10px; border: 2px solid var(--color-background); }
+::-webkit-scrollbar-track { background: transparent; }

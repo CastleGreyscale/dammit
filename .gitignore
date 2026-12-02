@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Environments
+venv*/
+.venv/
+
+# Config / data live in the sibling dammitData repo (symlinked in).
+# setup.sh creates real directories here when dammitData is absent.
+dammit/config
+dammit/ui/data
+
+# Vendor trees are cloned at pinned commits by setup.sh. Only our patches and
+# version notes are tracked.
+dammit/vendor/*
+!dammit/vendor/patches/
+!dammit/vendor/Versions.md
+
+# Frontend
+dammit/ui/node_modules/
+dammit/ui/dist/
+
+# Outputs
+outputs/
+
+# Editor / local
+.claude/settings.local.json
+.DS_Store

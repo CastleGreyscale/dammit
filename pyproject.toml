@@ -1,0 +1,72 @@
+[project]
+name = "dammit"
+version = "0.1.0"
+description = "DAMMIT - Diffusion Audio Matching, Mixing & Indexing Toolkit"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # torch / torchaudio are pinned to the same versions as FUK's active venv.
+    # The two projects share a models_root and (from M2) the same vendored
+    # DiffSynth commit, so keeping torch identical means a pipeline that works
+    # in one works in the other. setup.sh installs them from the PyTorch CUDA
+    # index first; PyPI only has CPU wheels.
+    "torch==2.13.0",
+    # torchaudio is in maintenance: 2.11.1 is the last release, torch>=2.11.
+    # Used only for resampling (torchaudio.functional.resample); decoding goes
+    # through soundfile, which reads BWF/RF64/AIFF/FLAC without ffmpeg.
+    "torchaudio==2.11.1",
+
+    # CLAP (laion/larger_clap_general) comes from transformers' ClapModel, so
+    # no laion_clap / msclap dependency. Same range as FUK so a shared HF cache
+    # and DiffSynth's text encoders stay compatible.
+    "transformers>=5.10,<5.13",
+    "huggingface-hub>=0.34.0",
+    "safetensors>=0.4.5",
+
+    # libsndfile bindings. Reads WAV / BWF / RF64 / AIFF / FLAC / OGG / MP3
+    # with frame-accurate seeking, which the windowed embedder relies on to
+    # avoid decoding whole 20-minute ambiences.
+    "soundfile>=0.12.1",
+
+    # numpy<2 matches FUK: DiffSynth's deps are still built against 1.x.
+    "numpy>=1.26.0,<2.0.0",
+    "tqdm>=4.67.0",
+
+    # Web
+    "fastapi>=0.128.0",
+    "uvicorn>=0.40.0",
+    "python-multipart>=0.0.21",
+    # >=0.50 for FileResponse HTTP Range support (audition seeking in the browser).
+    "starlette>=0.50.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.14.0",
+    # FastAPI's TestClient
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["setuptools>=68.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["dammit*"]
+exclude = ["dammit.vendor*", "dammit.ui.node_modules*"]
+
+[tool.setuptools.package-data]
+dammit = ["resources/ucs/*.csv"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["dammit/vendor"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+# B008: FastAPI's File()/Form()/Query() defaults are the framework idiom.
+# RUF046: int(round(x)) is kept deliberately for readability across numpy/float inputs.
+ignore = ["B008", "RUF046", "RUF012"]
