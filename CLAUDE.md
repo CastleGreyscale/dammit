@@ -6,8 +6,10 @@ do what FUK does.
 
 ## Layout
 - `dammit/core/` — no web code. `index/` (catalog, scanner, metadata, ucs,
-  fields, embedder, embed_job, vectors, search), `audio_io.py`, `config.py`,
-  `task.py`. Later: `engines/` (M2 DiffSynth), `match/` (M3), `mix/` (M4).
+  fields, embedder, embed_job, vectors, search), `engines/` (M2: registry,
+  diffsynth_backend, runner_base, `<family>.py` runners, generations store,
+  inputs, service), `audio_io.py`, `config.py`, `task.py`. Later: `match/`
+  (M3), `mix/` (M4).
 - `dammit/ui/` — FastAPI server **and** the React app (same as FUK).
   `dammit_web_server.py` (core routes), `jobs.py` (job records/SSE/capture),
   `*_endpoints.py` feature routes, `src/` React.
@@ -42,7 +44,14 @@ do what FUK does.
   (alias `GenerationCancelled` for FUK-ported code) to cancel.
 - `gpu=True` jobs serialise on `JobManager.gpu_lock`. Scan and embed share the
   `index` exclusive slot (both write the catalog).
-- Files are served by catalog id only — never accept a client path to read.
+- Files are served by id only (catalog id, generation id, upload token) —
+  never accept a client path to read.
+- Diffusion models: add an entry to `models.json` (FUK shape + `runner`,
+  `modes`, `max_seconds`, `defaults`) and, for a new family, a runner class
+  registered in `engines/service._runner_classes` and a pipeline in
+  `diffsynth_backend.PIPELINES`. Pipelines import lazily; nothing in the
+  server imports DiffSynth until the first generation. Generations are
+  `gpu=True` jobs in the `generate` exclusive slot.
 - Frontend: plain JSX, no UI/state libraries. Classes `dm-` prefixed,
   localStorage keys `dammit_*`, one CSS file per area in `src/styles/`,
   tokens in `variables.css` (teal accent; FUK is purple).
@@ -56,3 +65,12 @@ do what FUK does.
 - Shard `.npy` is written before its catalog transaction; an unrecorded shard
   is an orphan and harmless. Never record rows for a shard not yet on disk.
 - Embed workers are **spawned**, not forked (the server has CUDA initialised).
+
+## Generate invariants (M2)
+- LTX audio output leads its input by 1054 samples (22 ms @ 48 kHz) and is
+  phase-resynthesised. Retake/variation pad inputs by `PAD_S`, re-align with
+  `output_lead_s`, and splice originals back outside regions — keep outputs
+  on the input's timeline (M3 drops them back by onset).
+- Variation `strength` is the starting sigma, not DiffSynth's raw
+  denoising_strength (LTX's shifted schedule makes raw ≥0.5 ≈ pure noise).
+- Generation ids match `GEN_ID_RE` before any path is built.

@@ -6,14 +6,14 @@ import { getFile } from '../utils/libraryApi';
 import { formatBytes, formatChannels, formatDuration, formatSr, formatTime } from '../utils/helpers';
 import { player, useAudition } from '../hooks/useAudition';
 import Waveform from './Waveform';
-import { Play, Pause, Similar } from './Icons';
+import { Play, Pause, Similar, Sparkles } from './Icons';
 
 function Field({ k, v }) {
   if (v == null || v === '') return null;
   return <><dt>{k}</dt><dd>{String(v)}</dd></>;
 }
 
-export default function FileDetail({ file, onSimilar, semanticReady }) {
+export default function FileDetail({ file, onSimilar, semanticReady, onSendToGenerate }) {
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState(null);
   const audition = useAudition();
@@ -54,6 +54,12 @@ export default function FileDetail({ file, onSimilar, semanticReady }) {
         <button className="dm-btn" onClick={() => onSimilar(file)} disabled={!semanticReady} title={semanticReady ? 'Find sounds like this' : 'Embed the library first'}>
           <Similar size={14} /> Similar
         </button>
+        {onSendToGenerate && (
+          <button className="dm-btn" onClick={() => onSendToGenerate(d)} disabled={d.root_online === 0}
+                  title="Use this sound as the input for a retake or variation">
+            <Sparkles size={14} /> Generate
+          </button>
+        )}
       </div>
       {audition.error && audition.fileId === file.id && <div className="dm-error-box dm-small">{audition.error}</div>}
       {err && <div className="dm-error-box dm-small">{err}</div>}

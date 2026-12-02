@@ -3,6 +3,7 @@
  */
 import { API_URL } from './constants';
 import { apiFetch } from './api';
+import { peaksSrc } from './sources';
 
 export const getStatus = () => apiFetch('/library/status');
 export const addRoot = (path, label) =>
@@ -45,7 +46,7 @@ function pump() {
     const job = queue.shift();
     if (job.cancelled) continue;
     active++;
-    fetch(`${API_URL}/library/peaks/${job.id}?buckets=${job.buckets}`)
+    fetch(peaksSrc(job.id, job.buckets))
       .then(r => (r.ok ? r.json() : null))
       .then(job.resolve, () => job.resolve(null))
       .finally(() => { active--; pump(); });

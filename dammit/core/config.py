@@ -50,6 +50,14 @@ BUILTIN_DEFAULTS: dict[str, Any] = {
         "text_template": "This is a sound of {}",
         "text_length_penalty": 0.03,
     },
+    "generate": {
+        "outputs_dir": "",
+        "vram": {
+            "preset": "low",
+            "buffer_gb": 6,
+            "pipeline_cache_slots": 1,
+        },
+    },
 }
 
 _write_lock = threading.Lock()

@@ -31,8 +31,10 @@ from fastapi.staticfiles import StaticFiles
 
 from dammit import __version__
 from dammit.core.config import load_defaults
+from dammit.core.engines.service import GenerateService
 from dammit.paths import CONFIG_DIR, UI_DIR
 from dammit.ui.dammit_logger import log
+from dammit.ui.generate_endpoints import setup_generate_routes
 from dammit.ui.jobs import JobManager, install_output_capture
 from dammit.ui.library_endpoints import LibraryState, setup_library_routes
 
@@ -52,10 +54,13 @@ install_output_capture(jobs)
 library = LibraryState(CFG, log=log.info)
 log.info("Index", f"catalog: {library.catalog.db_path}")
 log.info("Index", f"roots: {len(CFG['library_roots'])} configured")
+generator = GenerateService(CFG, catalog=library.catalog, log=log.info)
+log.info("Generate", f"{len(generator.models)} model(s) in models.json; "
+         f"outputs: {generator.store.root}")
 
 # GET polls / SSE streams to these paths are noise in the access log.
 _QUIET_ACCESS_PATHS = ("/api/progress/", "/api/status", "/api/library/peaks/",
-                       "/api/library/status")
+                       "/api/library/status", "/api/generate/peaks/")
 
 
 class _PollAccessLogFilter(logging.Filter):
@@ -160,6 +165,7 @@ async def demo_job(seconds: float = 5.0):
 
 
 setup_library_routes(app, state=library, jobs=jobs, log=log)
+setup_generate_routes(app, service=generator, jobs=jobs, log=log)
 
 # A production build (bun run build) is served from the backend directly, so
 # the app works without the Vite dev server.

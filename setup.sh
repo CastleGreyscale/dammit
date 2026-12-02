@@ -213,13 +213,67 @@ cat > dammit/config/defaults.json.template << 'EOL'
     "rrf_k": 60,
     "text_template": "This is a sound of {}",
     "text_length_penalty": 0.03
+  },
+
+  "generate": {
+    "outputs_dir": "",
+    "_outputs_dir_comment": "Where generations are written (one folder each: audio.wav + metadata.json). Empty = dammit/ui/data/generations.",
+    "vram": {
+      "preset": "low",
+      "_preset_comment": "none | low (CPU offload, bf16) | fp8 (CPU offload, fp8 denoiser weights) | disk. LTX-2.5's DiT is 42 GB, so 'none' does not fit a 24 GB card.",
+      "buffer_gb": 6,
+      "pipeline_cache_slots": 1
+    }
   }
 }
 EOL
 
 cat > dammit/config/models.json.template << 'EOL'
 {
-  "_comment": "Diffusion model registry for the Generate tab (milestone M2). Same entry shape as FUK's models.json: model_id, pipeline, components[{pattern}], parameter_map, pipeline_kwargs, constraints, enabled."
+  "_comment": "Diffusion model registry for the Generate tab. Same entry shape as FUK's models.json (model_id, pipeline, components[{pattern}], tokenizer, pipeline_kwargs, enabled) plus DAMMIT fields: runner (which runner in dammit/core/engines drives it), modes, sample_rate, max_seconds, defaults. Weights load from defaults.json models_root, normally FUK's, so nothing is downloaded twice.",
+  "ltx25_audio": {
+    "label": "LTX-2.5 Audio",
+    "description": "LTX-2.5 22B run audio-only: text to sound effects/ambience, retake regions of a sound, or make variations of one (e.g. a BOOM match).",
+    "model_id": "Lightricks/LTX-2.5",
+    "pipeline": "ltx2",
+    "runner": "ltx2_audio",
+    "modes": [
+      "t2a",
+      "retake",
+      "variation"
+    ],
+    "sample_rate": 48000,
+    "max_seconds": 20,
+    "size_gb": 75,
+    "_components_comment": "Audio-only needs no video VAE or upscaler, so they are left out: that saves 2.5 GB of RAM and the load time. The tokenizer and text_encoder_post_modules come from DiffSynth-Studio/LTX-2.5-Repackage (ModelScope only), the same files FUK uses.",
+    "components": [
+      {
+        "pattern": "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"
+      },
+      {
+        "model_id": "DiffSynth-Studio/LTX-2.5-Repackage",
+        "pattern": "text_encoder_post_modules.safetensors"
+      },
+      {
+        "pattern": "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors"
+      },
+      {
+        "pattern": "vae/ltx-2.5-audio-vae-bf16.safetensors"
+      }
+    ],
+    "tokenizer": {
+      "model_id": "DiffSynth-Studio/LTX-2.5-Repackage",
+      "pattern": "tokenizer/"
+    },
+    "defaults": {
+      "steps": 30,
+      "cfg_scale": 3.0,
+      "duration": 5.0,
+      "strength": 0.6,
+      "negative_prompt": "silent or muted audio, distorted audio, clipping, crackling artifacts, robotic, metallic artifacts, muffled, low quality, background music"
+    },
+    "enabled": true
+  }
 }
 EOL
 

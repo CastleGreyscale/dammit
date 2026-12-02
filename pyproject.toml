@@ -37,6 +37,11 @@ dependencies = [
     "python-multipart>=0.0.21",
     # >=0.50 for FileResponse HTTP Range support (audition seeking in the browser).
     "starlette>=0.50.0",
+
+    # DiffSynth's LTX-2 pipeline module imports av at load time
+    # (media_io_ltx2), even for audio-only runs. FUK pins the same floor; M4
+    # will also use it to mux audio back into video.
+    "av>=14.0.0",
 ]
 
 [project.optional-dependencies]

@@ -34,7 +34,7 @@ const DEFAULT_SETTINGS = {
   limit: 300,
 };
 
-export default function LibraryTab({ status, refreshStatus, indexJob, startIndexJob }) {
+export default function LibraryTab({ status, refreshStatus, indexJob, startIndexJob, onSendToGenerate }) {
   const [settings, setSettings] = useLocalStorage('dammit_library_settings', DEFAULT_SETTINGS);
   const [text, setText] = useState('');
   const [category, setCategory] = useState(null);       // {kind, value, label}
@@ -324,7 +324,7 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
         {dragOver && <div className="dm-drop-overlay"><Upload size={28} /> Drop audio to search by sound</div>}
       </section>
 
-      <FileDetail file={selected} onSimilar={onSimilar} semanticReady={semanticReady} />
+      <FileDetail file={selected} onSimilar={onSimilar} semanticReady={semanticReady} onSendToGenerate={onSendToGenerate} />
     </div>
   );
 }

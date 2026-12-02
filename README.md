@@ -11,8 +11,8 @@ matches and builds the sound.
   equivalent of each. Then either swap the real sound in, or use it to
   condition a diffusion variation.
 - **Mixing** (M4): put the upgraded sounds back into the track or video.
-- **Diffusion** (M2): a UI over DiffSynth-Studio's audio pipelines (LTX-2.5
-  audio-only and retake, ACE-Step, and others).
+- **Diffusion** (M2): a UI over DiffSynth-Studio's audio pipelines. LTX-2.5
+  audio-only is first: text to sound, retake regions, and variations of a sound.
 
 ## Status
 
@@ -20,7 +20,7 @@ matches and builds the sound.
 |---|---|---|
 | M0 | Scaffold: setup/start scripts, server, jobs + SSE, React shell | done |
 | M1 | Indexing + search: scanner, BWF/iXML/UCS metadata, CLAP embeddings, Library tab | done |
-| M2 | DiffSynth audio engines (Generate tab) | planned |
+| M2 | DiffSynth audio engines (Generate tab): LTX-2.5 text→audio, retake, variation | done (LTX-2.5); more families to come |
 | M3 | Matching (separate → detect → match → swap / condition) | planned |
 | M4 | Mixing and export | planned |
 
@@ -50,6 +50,16 @@ Keys:
 
 You can drag a result into a DAW or onto the desktop (Chromium browsers).
 
+## Using the Generate tab
+
+Generate runs DiffSynth's audio models on the GPU, one job at a time. Weights load from `models_root` (FUK's, if shared). The first run loads the model (about 15–30 s); after that each take is about 37 s with the default 30 steps on a 24 GB card.
+
+- **Text → Audio:** describe a sound and pick a length of up to 20 s.
+- **Retake:** pick an input sound, then drag across its waveform to mark regions. Only those regions are regenerated. The original audio is spliced back everywhere else.
+- **Variation:** pick an input sound and a strength, and get a new take on it. Strength is the share of noise mixed in: about 0.2 stays close to the input, 0.8 and up is mostly new. Draw regions to vary only part of the sound.
+
+Inputs can be a dropped file, a Library sound (the **Generate** button in its detail panel), or an earlier generation (**Use as input**). Every take is saved under `dammit/ui/data/generations/<id>/` as a float WAV plus `metadata.json`, which holds every setting, the seed and the input. **Reuse settings** reloads them into the form. You can drag a take out to a DAW.
+
 ## Config
 
 Everything lives in `dammit/config/defaults.json`. On a development machine this is a symlink into the private `dammitData` repo. Keys starting with `_` are comments.
@@ -60,6 +70,11 @@ Everything lives in `dammit/config/defaults.json`. On a development machine this
 | `index_dir` | Catalog DB, embedding shards and waveform cache. Default `dammit/ui/data/index`. Use fast local storage. |
 | `index.scan_workers` | Threads for metadata parsing (I/O bound). Raise it for NAS roots. |
 | `embed.*` | CLAP model, window/hop (10 s / 5 s), max windows per file, batch size, decode workers. |
+| `search.*` | Result limit, RRF k, CLAP text template and long-file penalty. |
+| `generate.outputs_dir` | Where generations go. Default `dammit/ui/data/generations`. |
+| `generate.vram.preset` | `low` (CPU offload, bf16; the default), `fp8` (fp8 denoiser weights), `disk`, or `none`. |
+
+`dammit/config/models.json` is the diffusion model registry, in the same shape as FUK's. Each entry names its DiffSynth pipeline, its weight files and its DAMMIT runner.
 
 ## Development
 
@@ -68,4 +83,4 @@ Everything lives in `dammit/config/defaults.json`. On a development machine this
 ./venv/bin/ruff check dammit tests
 ```
 
-See [CLAUDE.md](CLAUDE.md) for conventions and [docs/INDEXING.md](docs/INDEXING.md) for how the index works.
+See [CLAUDE.md](CLAUDE.md) for conventions, [docs/INDEXING.md](docs/INDEXING.md) for how the index works and [docs/GENERATE.md](docs/GENERATE.md) for the diffusion side.

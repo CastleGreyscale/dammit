@@ -12,16 +12,6 @@ const PLANS = {
       'Swap in the BOOM file (onset-aligned, loudness-matched), or use it to condition a diffusion variation.',
     ],
   },
-  generate: {
-    title: 'Generate',
-    milestone: 'M2',
-    points: [
-      'LTX-2.5 audio-only: text to SFX / ambience.',
-      'LTX-2.5 retake: regenerate a region of an existing track.',
-      'ACE-Step 1.5: music, cover and repaint.',
-      'Outputs can be indexed as a searchable "generated" root.',
-    ],
-  },
   mix: {
     title: 'Mix',
     milestone: 'M4',

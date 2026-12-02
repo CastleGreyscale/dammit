@@ -5,7 +5,7 @@
  * the same playback, and starting one sound always stops the last.
  */
 import { useEffect, useState } from 'react';
-import { audioUrl } from '../utils/libraryApi';
+import { audioSrc } from '../utils/sources';
 
 const audio = typeof Audio !== 'undefined' ? new Audio() : null;
 const listeners = new Set();
@@ -30,7 +30,7 @@ export const player = {
   play(fileId, startAt = 0) {
     if (!audio) return;
     if (state.fileId !== fileId) {
-      audio.src = audioUrl(fileId);
+      audio.src = audioSrc(fileId);
       emit({ fileId, time: startAt, duration: 0, error: null });
     }
     const go = () => {

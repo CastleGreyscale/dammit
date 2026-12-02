@@ -1,18 +1,21 @@
 /**
  * DAMMIT — Diffusion Audio Matching, Mixing & Indexing Toolkit
  *
- * One tab rendered at a time (FUK pattern). The app owns the index job
- * (scan / embed) so the footer can show it from any tab, and reattaches to a
- * job that's already running when the page is reloaded.
+ * One tab rendered at a time (FUK pattern). The app owns the long-running
+ * jobs: the index job (scan / embed) and the generation job. So the footer
+ * can show them from any tab, and reattaches to either when the page reloads.
+ * It also carries "Send to Generate" from the Library to the Generate tab.
  */
 import { useCallback, useEffect, useState } from 'react';
 import LibraryTab from './tabs/LibraryTab';
+import GenerateTab from './tabs/GenerateTab';
 import PlaceholderTab from './tabs/PlaceholderTab';
 import Footer from './components/Footer';
 import JobModal from './components/JobModal';
 import { useJob } from './hooks/useJob';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import * as lib from './utils/libraryApi';
+import * as gen from './utils/generateApi';
 
 export default function App() {
   const [activeTab, setActiveTab] = useLocalStorage('dammit_active_tab', 'library');
@@ -30,14 +33,36 @@ export default function App() {
   }, []);
 
   const indexJob = useJob({ onDone: refreshStatus });
+  const genJob = useJob();
+  const [pendingInput, setPendingInput] = useState(null);
 
-  // Initial load; reattach to an index job left running by a previous page.
+  // Initial load; reattach to jobs left running by a previous page.
   useEffect(() => {
     lib.getStatus().then((s) => {
       setStatus(s);
       if (s.running_job) indexJob.attach(s.running_job);
     }).catch((e) => setServerError(e.message));
+    gen.getModels().then((m) => { if (m.running_job) genJob.attach(m.running_job); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const startGenerate = useCallback(async (req) => {
+    try {
+      const r = await gen.startGenerate(req);
+      genJob.attach(r.job_id);
+    } catch (e) {
+      setServerError(e.message);
+    }
+  }, [genJob]);
+
+  const sendToGenerate = useCallback((file) => {
+    setPendingInput({ kind: 'library', id: file.id, name: file.filename, duration: file.duration });
+    setActiveTab('generate');
+  }, [setActiveTab]);
+
+  // The footer follows whichever job is running, else whichever finished last.
+  const footer = genJob.running ? genJob
+    : indexJob.running ? indexJob
+      : ((genJob.job?.updated_at || 0) > (indexJob.job?.updated_at || 0) ? genJob : indexJob);
 
   // Keep counts fresh while a job runs.
   useEffect(() => {
@@ -71,6 +96,15 @@ export default function App() {
             refreshStatus={refreshStatus}
             indexJob={indexJob.job}
             startIndexJob={startIndexJob}
+            onSendToGenerate={sendToGenerate}
+          />
+        ) : activeTab === 'generate' ? (
+          <GenerateTab
+            genJob={genJob}
+            startGenerate={startGenerate}
+            pendingInput={pendingInput}
+            clearPendingInput={() => setPendingInput(null)}
+            onError={setServerError}
           />
         ) : (
           <PlaceholderTab tab={activeTab} />
@@ -79,12 +113,12 @@ export default function App() {
       <Footer
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        job={indexJob.job}
-        onCancel={indexJob.cancel}
+        job={footer.job}
+        onCancel={footer.cancel}
         onOpenConsole={() => setConsoleOpen(true)}
-        onUnload={() => lib.unloadModel().then(refreshStatus)}
+        onUnload={() => Promise.all([lib.unloadModel(), gen.unloadPipelines()]).then(refreshStatus)}
       />
-      <JobModal isOpen={consoleOpen} job={indexJob.job} onClose={() => setConsoleOpen(false)} onCancel={indexJob.cancel} />
+      <JobModal isOpen={consoleOpen} job={footer.job} onClose={() => setConsoleOpen(false)} onCancel={footer.cancel} />
     </div>
   );
 }

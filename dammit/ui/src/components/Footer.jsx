@@ -47,7 +47,7 @@ export default function Footer({ activeTab, setActiveTab, job, onCancel, onOpenC
         <button className="dm-btn dm-btn-icon" onClick={onOpenConsole} title="Job console" disabled={!job}>
           <Terminal size={14} />
         </button>
-        <button className="dm-btn dm-btn-icon" onClick={onUnload} title="Unload CLAP from VRAM">
+        <button className="dm-btn dm-btn-icon" onClick={onUnload} title="Unload models (CLAP and diffusion pipelines) from RAM/VRAM">
           <Cpu size={14} />
         </button>
       </div>
