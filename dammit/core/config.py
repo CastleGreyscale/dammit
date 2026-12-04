@@ -58,6 +58,17 @@ BUILTIN_DEFAULTS: dict[str, Any] = {
         "tail_s": 1.5,
         "generate_model": "ltx25_audio",
         "generate_strength": 0.45,
+        "silent_bed_lufs": -30.0,
+    },
+    "describe": {
+        "enabled": True,
+        "auto": True,
+        "ollama_host": "http://localhost:11434",
+        "model": "qwen3-vl:8b",
+        "frames": 6,
+        "max_size": 512,
+        "timeout_s": 120,
+        "max_tokens": 4096,
     },
     "generate": {
         "outputs_dir": "",

@@ -14,6 +14,7 @@ export const decide = (sid, eid, d) => apiFetch(`/match/sessions/${sid}/events/$
 export const rematch = (sid, eid, req) => apiFetch(`/match/sessions/${sid}/events/${eid}/rematch`, j('POST', req));
 export const addEvent = (sid, start, end) => apiFetch(`/match/sessions/${sid}/events`, j('POST', { start, end }));
 export const deleteEvent = (sid, eid) => apiFetch(`/match/sessions/${sid}/events/${eid}`, { method: 'DELETE' });
+export const describe = (sid) => apiFetch(`/match/sessions/${sid}/describe`, { method: 'POST' });
 export const render = (sid, req = {}) => apiFetch(`/match/sessions/${sid}/render`, j('POST', req));
 
 export function upload(file) {

@@ -21,6 +21,7 @@ from typing import Any
 import numpy as np
 
 from dammit.core.engines.inputs import InputAudio, resolve_path
+from dammit.core.match.describe import DescribeError, Describer, video_for
 from dammit.core.match.events import detect_events
 from dammit.core.match.matcher import EventMatcher
 from dammit.core.match.media import DEFAULT_SOURCE_ROOTS, SR, list_sources, load_media
@@ -42,6 +43,7 @@ class MatchService:
         self.store = SessionStore(resolve_matches_dir(cfg))
         self.separator = Separator(cfg.get("models_root") or "")
         self.matcher = EventMatcher(library.catalog, library.store, library.embedders, cfg)
+        self.describer = Describer(cfg)
         self._sources: dict[str, str] = {}
 
     @property
@@ -79,17 +81,24 @@ class MatchService:
         path, label = self._source_path(source)
         max_s = float(self.mcfg.get("max_seconds", 300))
         ctx.set_phase("loading source")
-        audio = load_media(path, SR, max_s)
+        audio = load_media(path, SR, max_s, allow_silent=True)
         if audio.shape[1] == 0:
             raise ValueError("The source has no audio")
         if audio.shape[0] > 2:
             audio = audio[:2]
+        # A picture with no sound: nothing to separate, detect or match by ear.
+        # The session is the bed alone, spotted from the picture.
+        silent = not bool(np.any(audio))
         sid = self.store.new_id()
-        ctx.log(f"Session {sid}: {label} ({audio.shape[1] / SR:.2f}s, {audio.shape[0]}ch)")
+        ctx.log(f"Session {sid}: {label} ({audio.shape[1] / SR:.2f}s, {audio.shape[0]}ch"
+                + (", silent" if silent else "") + ")")
         self.store.write_audio(sid, "source", audio, SR)
 
         separated = False
-        if opts.get("separate", True) and self.separator.available:
+        if silent:
+            stereo = audio if audio.shape[0] == 2 else np.repeat(audio, 2, axis=0)
+            stems = {"dialogue": np.zeros_like(stereo), "effects": stereo}
+        elif opts.get("separate", True) and self.separator.available:
             ctx.set_phase("separating dialogue / effects")
             t0 = time.perf_counter()
             stems = self.separator.separate(audio, SR)
@@ -105,8 +114,9 @@ class MatchService:
         ctx.check_cancel()
 
         detect = {k: float(opts[k]) for k in DETECT_KEYS if opts.get(k) is not None}
-        events = [e.to_dict() for e in detect_events(stems["effects"], SR, **detect)]
-        ctx.log(f"Detected {len(events)} event(s)")
+        events = [] if silent else [e.to_dict() for e in detect_events(stems["effects"], SR, **detect)]
+        if not silent:
+            ctx.log(f"Detected {len(events)} event(s)")
         for i, ev in enumerate(events):
             ev["id"] = i
             ev["decision"] = {"mode": "keep"}
@@ -117,16 +127,23 @@ class MatchService:
         audio_ok = self.library.searcher.semantic_ready()
         if audio_ok:
             self.matcher.match_events(mono, events, k=k, filters=opts.get("filters"), ctx=ctx)
-        else:
+        elif not silent:
             ctx.log("Library has no embeddings yet — run Embed for audio matching", "warning")
             for ev in events:
                 ev["ucs"], ev["candidates"] = [], []
         # The bed: the whole clip as one pseudo-event. Audio windows spread over
-        # the clip, merged with a text search on the generation prompt when
-        # there is one. The prompt names the scene the bed should be.
+        # the clip (not for a silent source: that would match silence), merged
+        # with a text search on the generation prompt when there is one, and on
+        # the queries spotted from the picture.
         prompt = opts.get("prompt") or self._prompt_of(source, path)
+        description = None
+        want = opts.get("describe")
+        if want is None:
+            want = self.describer.auto and (silent or not prompt)
+        if want:
+            description = self._describe(path, ctx)
         bed_audio, bed_ucs = [], []
-        if audio_ok:
+        if audio_ok and not silent:
             q = self.matcher.embed_event(mono, 0.0, audio.shape[1] / SR)
             bed_audio = self.matcher.candidates(q, k=k, filters=opts.get("filters"))
             bed_ucs = self.matcher.ucs_guess(q)
@@ -137,8 +154,10 @@ class MatchService:
             bed_text = self.matcher.text_candidates(prompt, k, opts.get("filters"), self.library.searcher)
             for c in bed_text:
                 c["via"] = "prompt"
+        bed_seen = self._bed_spotted(description, k, opts.get("filters"))
         bed = {"id": -1, "kind": "bed", "start": 0.0, "end": round(audio.shape[1] / SR, 4),
-               "ucs": bed_ucs, "candidates": _interleave(bed_text, bed_audio, k * 2),
+               "ucs": bed_ucs, "candidates": _interleave(_interleave(bed_seen, bed_text, k * 2),
+                                                         bed_audio, k * 2),
                "decision": {"mode": "keep"}, "query": prompt}
 
         auto = opts.get("auto_swap")
@@ -151,11 +170,75 @@ class MatchService:
             "id": sid, "created_at": time.time(),
             "source": {**{k: v for k, v in source.items() if k in ("kind", "id", "name")}, "name": label},
             "duration": round(audio.shape[1] / SR, 4), "sample_rate": SR, "separated": separated,
+            "silent": silent, "description": description,
             "detect": detect, "events": events, "bed": bed, "prompt": prompt,
             "renders": [], "next_event_id": len(events),
         }
         self.store.save(session)
         return session
+
+    # ------------------------------------------------------------------ describe
+    def _describe(self, path, ctx: TaskContext) -> dict[str, Any] | None:
+        """Spot the bed from the picture. None (logged, never fatal) when there's
+        no video to look at or Ollama can't answer: analysis goes on without it."""
+        video = video_for(path)
+        if video is None:
+            return None
+        ctx.set_phase(f"describing the shot ({self.describer.model})")
+        t0 = time.perf_counter()
+        try:
+            d = self.describer.describe(video)
+        except DescribeError as e:
+            ctx.log(f"Shot description skipped: {e}", "warning")
+            return None
+        ctx.log(f"Described in {time.perf_counter() - t0:.1f}s: {d['scene']!r} → bed "
+                + "; ".join(d["bed"]))
+        return d
+
+    def _bed_spotted(self, description: dict[str, Any] | None, k: int,
+                     filters: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """Bed candidates from each spotted query, round-robin, most important first."""
+        if not description or not description.get("bed"):
+            return []
+        per = [self.matcher.text_candidates(q, k, filters, self.library.searcher)
+               for q in description["bed"]]
+        out, seen = [], set()
+        for i in range(k):
+            for qi, lst in enumerate(per):
+                if i < len(lst) and lst[i]["file_id"] not in seen:
+                    seen.add(lst[i]["file_id"])
+                    out.append({**lst[i], "via": "spotted", "spotted": description["bed"][qi]})
+        return out[:k * 2]
+
+    def describe(self, sid: str, ctx: TaskContext) -> dict[str, Any]:
+        """(Re-)describe a session's shot and refresh the bed's candidates.
+
+        The bed's decision is left alone: a chosen file stays chosen even if it
+        drops out of the new list (render reads the file by id).
+        """
+        s = self.store.get(sid)
+        path, _ = self._source_path(s["source"])
+        video = video_for(path)
+        if video is None:
+            raise ValueError("This session's source has no picture to describe")
+        ctx.set_phase(f"describing the shot ({self.describer.model})")
+        t0 = time.perf_counter()
+        try:
+            d = self.describer.describe(video)
+        except DescribeError as e:
+            raise ValueError(str(e)) from e
+        ctx.log(f"Described in {time.perf_counter() - t0:.1f}s: {d['scene']!r} → bed "
+                + "; ".join(d["bed"]), "success")
+        k = int(self.mcfg.get("candidates", 8))
+        with self.store.lock(sid):
+            s = self.store.get(sid)
+            s["description"] = d
+            bed = s["bed"]
+            seen = self._bed_spotted(d, k, bed.get("filters"))
+            rest = [c for c in bed.get("candidates", []) if c.get("via") != "spotted"]
+            bed["candidates"] = _interleave(seen, rest, k * 2)
+            self.store.save(s)
+        return {"session": sid, "description": d}
 
     # ------------------------------------------------------------------ edits
     def _prompt_of(self, source: dict[str, Any], path) -> str | None:
@@ -280,10 +363,11 @@ class MatchService:
         bed = s.get("bed") or {}
         bed_info = None
         if (bed.get("decision") or {}).get("mode") == "swap":
-            layer, mask, bed_info = render_bed(effects, SR, bed, events, self._load_candidate)
+            layer, mask, bed_info = render_bed(effects, SR, bed, events, self._load_candidate,
+                                               silent_lufs=float(self.mcfg.get("silent_bed_lufs", -30.0)))
             base = effects * mask[None, :]
             ctx.log(f"Bed: library file {bed_info.get('file_id')} at {bed_info.get('gain_db')} dB "
-                    f"({bed_info.get('blend')})")
+                    f"({bed_info.get('blend')}, levelled to {bed_info.get('level')})")
         else:
             layer, base = None, effects
         fx, placements = render_swaps(base, SR, events, self._load_candidate, tail_s=tail,

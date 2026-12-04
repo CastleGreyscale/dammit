@@ -23,6 +23,7 @@ export const Sparkles = make(<><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1
 export const Terminal = make(<><path d="m4 17 6-6-6-6" /><path d="M12 19h8" /></>);
 export const ChevronRight = make(<path d="m9 18 6-6-6-6" />);
 export const ChevronDown = make(<path d="m6 9 6 6 6-6" />);
+export const Eye = make(<><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>);
 export const Similar = make(<><circle cx="8" cy="12" r="5" /><circle cx="16" cy="12" r="5" /></>);
 export const Upload = make(<><path d="M12 15V3" /><path d="m7 8 5-5 5 5" /><path d="M20 21H4" /></>);
 export const Offline = make(<><path d="m2 2 20 20" /><path d="M8.5 16.5a5 5 0 0 1 7 0" /><path d="M5 12.9a10 10 0 0 1 5.2-2.8" /><path d="M19 12.9a10 10 0 0 0-2.3-1.6" /><circle cx="12" cy="20" r="1" /></>);

@@ -9,7 +9,7 @@ do what FUK does.
   fields, embedder, embed_job, vectors, search, playlists), `engines/` (M2: registry,
   diffsynth_backend, runner_base, `<family>.py` runners, generations store,
   inputs, service), `match/` (M3: media, separate, events, matcher, render,
-  session, service), `mix/` (M4: loudness, mixer, mux, service), `audio_io.py`,
+  session, describe, service), `mix/` (M4: loudness, mixer, mux, service), `audio_io.py`,
   `config.py`, `task.py`.
 - `dammit/ui/` — FastAPI server **and** the React app (same as FUK).
   `dammit_web_server.py` (core routes), `jobs.py` (job records/SSE/capture),
@@ -89,6 +89,13 @@ do what FUK does.
   `/api/match/sources` must not return paths.
 - No embeddings → analysis skips CLAP entirely (the suite relies on this: no
   model load in tests).
+- Silent videos are sources (bed-only sessions): `load_media(allow_silent=True)`
+  gives silence for the picture's length; no Demucs, no events, and the bed is
+  never audio-matched (that would match silence). A swapped bed on a silent
+  source is levelled to `match.silent_bed_lufs`, not the (absent) floor.
+- Shot description = Qwen-VL on FUK's external Ollama (`describe.py`),
+  `keep_alive=0`, always inside a `gpu=True` job. Failure on analyse is a
+  warning, never fatal. Tests point `describe.ollama_host` at a refusing port.
 
 ## Mix invariants (M4)
 - Loudness is BS.1770-4 at 48 kHz (`mix/loudness.py`); the reference-tone

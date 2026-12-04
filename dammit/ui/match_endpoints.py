@@ -1,7 +1,8 @@
 """Match tab routes (M3).
 
 Analyse and render are GPU jobs: demucs and CLAP, and LTX for generate
-events. Each session renders in its own exclusive slot, ``match:<id>``.
+events. Describe (Qwen-VL on Ollama, same GPU) is one too. Each session
+renders or describes in its own exclusive slot, ``match:<id>``.
 Decisions, re-matches and event edits are synchronous. Audio is served by
 session id + a fixed set of names; sources come from the configured roots by
 hashed id, or from uploads by token.
@@ -37,6 +38,7 @@ class AnalyzeRequest(BaseModel):
     onset_db: float | None = None
     k: int | None = None
     prompt: str | None = None
+    describe: bool | None = None        # None = describe.auto (silent, or no prompt)
     auto_swap: float | None = None
     filters: dict[str, Any] | None = None
 
@@ -87,6 +89,7 @@ def setup_match_routes(app: FastAPI, *, service: MatchService, jobs: JobManager,
     def sources():
         return {"sources": service.list_sources(),
                 "separator": service.separator.available,
+                "describer": service.describer.health(),
                 "running": {k: v for k, v in jobs._exclusive.items() if k.startswith("match")}}
 
     @app.post("/api/match/upload")
@@ -157,6 +160,21 @@ def setup_match_routes(app: FastAPI, *, service: MatchService, jobs: JobManager,
                                 exclusive=f"match:{sid}")
         except JobConflict as e:
             raise HTTPException(409, detail={"message": "this session is already rendering",
+                                             "job_id": e.job_id}) from e
+        return {"job_id": job_id}
+
+    @app.post("/api/match/sessions/{sid}/describe")
+    async def describe(sid: str):
+        _session(sid)
+
+        def run(ctx):
+            return service.describe(sid, ctx)
+
+        try:
+            job_id = jobs.start("match-describe", run, params={"session": sid}, gpu=True,
+                                exclusive=f"match:{sid}")
+        except JobConflict as e:
+            raise HTTPException(409, detail={"message": "this session is busy (render or describe)",
                                              "job_id": e.job_id}) from e
         return {"job_id": job_id}
 

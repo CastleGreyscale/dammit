@@ -114,6 +114,13 @@ def ucs():
     return get_table()
 
 
+@pytest.fixture(autouse=True)
+def _no_real_ollama(monkeypatch):
+    """Never reach a real Ollama: the env var wins over any config, including
+    the defaults.json a server-level test writes. Port 9 (discard) refuses fast."""
+    monkeypatch.setenv("OLLAMA_HOST", "http://127.0.0.1:9")
+
+
 @pytest.fixture
 def cfg(tmp_path):
     return _deep_merge(BUILTIN_DEFAULTS, {

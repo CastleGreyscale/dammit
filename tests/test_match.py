@@ -207,6 +207,7 @@ def test_match_api(tmp_path, monkeypatch, library):
             srcs = c.get("/api/match/sources").json()
             assert srcs["sources"][0]["prompt"] == "a door slams in a hallway"
             assert "path" not in srcs["sources"][0]                  # never sent to the client
+            assert srcs["describer"]["available"] is False            # refusing port, no crash
             sid_src = srcs["sources"][0]["id"]
             # no embeddings in this index: analysis must still work (no candidates)
             rec = wait(c, c.post("/api/match/analyze", json={"source": {"kind": "av", "id": sid_src}}).json()["job_id"])

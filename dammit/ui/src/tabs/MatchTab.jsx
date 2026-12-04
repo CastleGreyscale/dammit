@@ -7,7 +7,10 @@
  *         events (drag to add one), the event list, and Render.
  * Right:  the selected event or the bed: its library candidates, a text
  *         re-match, and the decision (keep / swap / generate / mute) with gain,
- *         blend, prompt and strength.
+ *         blend, prompt and strength. The bed also shows what Qwen-VL spotted
+ *         in the picture (scene + short ambience queries) and can re-describe.
+ *
+ * Silent videos are sources too: a bed-only session, spotted from the picture.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '../utils/matchApi';
@@ -17,7 +20,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { player, useAudition } from '../hooks/useAudition';
 import Waveform from '../components/Waveform';
 import EventTimeline from '../components/EventTimeline';
-import { Play, Pause, Sparkles, Trash, Upload, Refresh, Search, Similar } from '../components/Icons';
+import { Play, Pause, Sparkles, Trash, Upload, Refresh, Search, Similar, Eye } from '../components/Icons';
 
 const MODES = [
   { id: 'keep', label: 'Keep', help: 'Leave the original sound.' },
@@ -46,12 +49,12 @@ function Stem({ sid, name, label, duration }) {
 }
 
 export default function MatchTab({ matchJob, startJob, onError }) {
-  const [sources, setSources] = useState({ sources: [], separator: false });
+  const [sources, setSources] = useState({ sources: [], separator: false, describer: null });
   const [sessions, setSessions] = useState([]);
   const [sid, setSid] = useLocalStorage('dammit_match_session', null);
   const [session, setSession] = useState(null);
   const [selected, setSelected] = useState(null);       // event id, -1 = bed
-  const [opts, setOpts] = useLocalStorage('dammit_match_opts', { separate: true, margin_db: 12 });
+  const [opts, setOpts] = useLocalStorage('dammit_match_opts', { separate: true, margin_db: 12, describe: true });
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -80,9 +83,13 @@ export default function MatchTab({ matchJob, startJob, onError }) {
     refreshLists();
   }, [doneId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // describe: unset = the server's rule (silent source, or no FUK prompt); false = never.
   const runAnalyze = (source) => startJob(api.analyze({
     source, separate: opts.separate, margin_db: Number(opts.margin_db) || undefined,
+    describe: opts.describe === false ? false : undefined,
   }));
+  const vl = sources.describer;
+  const vlTitle = vl?.available ? `${vl.model} via Ollama` : `Unavailable: ${vl?.error || 'Ollama not reachable'}`;
 
   const onDrop = async (e) => {
     e.preventDefault();
@@ -150,12 +157,17 @@ export default function MatchTab({ matchJob, startJob, onError }) {
             <input type="range" min={4} max={24} step={1} value={opts.margin_db}
                    onChange={(e) => setOpts({ ...opts, margin_db: Number(e.target.value) })} />
           </label>
+          <label className="dm-row dm-small dm-check" title={`Spot the bed from the picture when the clip is silent or has no FUK prompt. ${vlTitle}`}>
+            <input type="checkbox" checked={opts.describe !== false && !!vl?.available} disabled={!vl?.available}
+                   onChange={(e) => setOpts({ ...opts, describe: e.target.checked })} />
+            Describe the shot (Qwen-VL)
+          </label>
           <div className="dm-match-sources">
             {sources.sources.length === 0 && <div className="dm-muted dm-small">No AV generations found in match.source_roots.</div>}
             {sources.sources.map((s) => (
               <div key={s.id} className="dm-match-source">
                 <div className="dm-match-source-name" title={s.prompt || s.name}>
-                  <span>{s.name}</span>
+                  <span>{s.silent && <span className="dm-chip dm-chip--free dm-match-silent" title="No audio track: bed only, spotted from the picture">silent</span>}{s.name}</span>
                   {s.prompt && <span className="dm-muted dm-small">{s.prompt}</span>}
                 </div>
                 <button className="dm-btn" disabled={running} onClick={() => runAnalyze({ kind: 'av', id: s.id, name: s.name })}>Analyse</button>
@@ -188,15 +200,20 @@ export default function MatchTab({ matchJob, startJob, onError }) {
         {!session ? (
           <div className="dm-placeholder">
             <h2><Similar size={20} /> Match</h2>
-            <p className="dm-muted">Pick a FUK generation (or drop a clip) to analyse its scratch audio. DAMMIT separates dialogue, finds the sound events and the bed, and matches each one against the library. You then keep, swap or regenerate each one, and render.</p>
+            <p className="dm-muted">Pick a FUK generation (or drop a clip) to analyse its scratch audio. DAMMIT separates dialogue, finds the sound events and the bed, and matches each one against the library. You then keep, swap or regenerate each one, and render. A silent clip gets a bed alone, spotted from the picture.</p>
           </div>
         ) : (
           <>
             <div className="dm-row dm-match-head">
               <div className="dm-match-title">
                 <b>{session.source?.name}</b>
-                <span className="dm-muted dm-small">{formatDuration(session.duration)} · {events.length} events · {session.separated ? 'separated' : 'full mix'}</span>
+                <span className="dm-muted dm-small">{formatDuration(session.duration)} · {session.silent ? 'silent picture · bed only' : `${events.length} events · ${session.separated ? 'separated' : 'full mix'}`}</span>
                 {session.prompt && <span className="dm-muted dm-small dm-match-prompt" title={session.prompt}>“{session.prompt}”</span>}
+                {session.description?.scene && (
+                  <span className="dm-muted dm-small dm-match-prompt" title={`Spotted by ${session.description.model}: ${session.description.scene}`}>
+                    <Eye size={11} /> {session.description.scene}
+                  </span>
+                )}
               </div>
               <span className="dm-spacer" />
               <button className="dm-btn dm-btn-icon dm-btn-ghost" title="Delete session" onClick={async () => {
@@ -328,13 +345,34 @@ export default function MatchTab({ matchJob, startJob, onError }) {
               </div>
             )}
 
+            {isBed && (
+              <div className="dm-match-spotted">
+                <div className="dm-row dm-small">
+                  <span className="dm-muted">{session.description ? 'Spotted from the picture' : 'Not described yet'}</span>
+                  <span className="dm-spacer" />
+                  <button className="dm-btn dm-btn-xs" disabled={running || !vl?.available} title={vlTitle}
+                          onClick={() => startJob(api.describe(session.id))}>
+                    <Eye size={12} /> {session.description ? 'Re-describe' : 'Describe shot'}
+                  </button>
+                </div>
+                {session.description?.bed?.length > 0 && (
+                  <div className="dm-row dm-match-ucs">
+                    {session.description.bed.map((q) => (
+                      <button key={q} className="dm-chip dm-chip--btn" title={`Search the library for “${q}”`}
+                              onClick={() => mutate(() => api.rematch(session.id, -1, { text: q }))}>{q}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <form className="dm-row dm-match-rematch" onSubmit={(e) => {
               e.preventDefault();
               mutate(() => api.rematch(session.id, ev.id, { text: query.trim() || null }));
             }}>
               <input className="dm-input dm-input-sm" placeholder={isBed ? (session.prompt ? 'Describe the bed…' : 'e.g. rain on a city street at night') : 'Describe it, e.g. footsteps wet'}
                      value={query} onChange={(e) => setQuery(e.target.value)} />
-              <button className="dm-btn" disabled={busy} title={query.trim() ? 'Match by description (re-ranked by sound)' : 'Match by sound again'}>
+              <button className="dm-btn" disabled={busy || (session.silent && !query.trim())} title={query.trim() ? 'Match by description (re-ranked by sound)' : session.silent ? 'Silent source: describe the bed to search' : 'Match by sound again'}>
                 {query.trim() ? <Search size={13} /> : <Similar size={13} />}
               </button>
             </form>
@@ -351,7 +389,7 @@ export default function MatchTab({ matchJob, startJob, onError }) {
                         {playing ? <Pause size={12} /> : <Play size={12} />}
                       </button>
                       <span className="dm-match-cand-name" title={c.filename}>{c.fx_name || c.filename}</span>
-                      {c.via && c.via !== 'audio' && <span className="dm-chip dm-chip--free">{c.via}</span>}
+                      {c.via && c.via !== 'audio' && <span className="dm-chip dm-chip--free" title={c.spotted ? `Spotted: “${c.spotted}”` : undefined}>{c.via}</span>}
                       <span className="dm-muted dm-small dm-mono">{c.ucs_catid}</span>
                     </div>
                     <Waveform fileId={c.file_id} duration={c.duration} buckets={300} height={22} matchT={c.match_t} normalize />

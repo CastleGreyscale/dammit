@@ -217,13 +217,30 @@ cat > dammit/config/defaults.json.template << 'EOL'
 
   "match": {
     "source_roots": ["/home/brad/ai/fuk/fuk/cache"],
-    "_source_roots_comment": "Folders scanned for AV generations to match: generated.wav sidecars (preferred) and videos with an audio track. FUK's metadata.json prompt is read when present.",
+    "_source_roots_comment": "Folders scanned for AV generations to match: generated.wav sidecars (preferred) and videos. Silent videos are offered for their bed alone. FUK's metadata.json prompt is read when present.",
     "sessions_dir": "",
     "max_seconds": 300,
     "candidates": 8,
     "tail_s": 1.5,
     "generate_model": "ltx25_audio",
-    "generate_strength": 0.45
+    "generate_strength": 0.45,
+    "silent_bed_lufs": -30.0,
+    "_silent_bed_lufs_comment": "A silent source has no floor to level a swapped bed against, so the bed is levelled to this integrated loudness instead."
+  },
+
+  "describe": {
+    "_comment": "Spot a shot's bed from its picture with a vision-language model on an external Ollama server (the same one FUK uses). keep_alive=0: the model leaves VRAM after each answer.",
+    "enabled": true,
+    "auto": true,
+    "_auto_comment": "Describe on analyse when the source is silent or has no FUK prompt. The Match tab can always describe on demand.",
+    "ollama_host": "http://localhost:11434",
+    "_ollama_host_comment": "The OLLAMA_HOST environment variable wins, as in FUK.",
+    "model": "qwen3-vl:8b",
+    "frames": 6,
+    "max_size": 512,
+    "timeout_s": 120,
+    "max_tokens": 4096,
+    "_max_tokens_comment": "Hard cap on reasoning + reply. qwen3-vl always thinks first (~1,600 tokens on a real shot); on a featureless picture the thinking can otherwise run until the timeout."
   },
 
   "generate": {

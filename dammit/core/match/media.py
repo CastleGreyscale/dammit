@@ -9,6 +9,12 @@ defaults to FUK's cache, where every LTX-2.5 / MiniMax-H3 run leaves a
 ``generated.wav`` sidecar: the model's float32 audio before the lossy mp4 mux.
 A sidecar is preferred over its mp4. Sources are referenced by a hash of their
 path, never by the path itself.
+
+Silent videos (Wan, SeedVR upscales) are offered too, flagged ``silent``.
+There are no events to match in them, but the bed can still be spotted from
+the picture (``describe.py``) and swapped in. ``load_media(allow_silent=True)``
+returns silence for the picture's length so the session timeline, renders and
+the Mix tab all line up with the video.
 """
 
 from __future__ import annotations
@@ -30,13 +36,27 @@ def source_id(path: Path | str) -> str:
     return hashlib.blake2b(str(path).encode(), digest_size=8).hexdigest()
 
 
-def load_media(path: Path | str, sr: int = SR, max_seconds: float | None = None) -> np.ndarray:
-    """float32 [channels, samples] at ``sr`` from any audio or video file."""
+def load_media(path: Path | str, sr: int = SR, max_seconds: float | None = None,
+               allow_silent: bool = False) -> np.ndarray:
+    """float32 [channels, samples] at ``sr`` from any audio or video file.
+
+    A video with no audio track raises, unless ``allow_silent``: then it's
+    stereo silence as long as the picture (capped at ``max_seconds``).
+    """
     import torch
     import torchaudio
 
     path = Path(path)
     if path.suffix.lower() in VIDEO_EXTS:
+        if allow_silent and not has_audio(path):
+            from dammit.core.mix.mux import video_duration
+
+            dur = video_duration(path)
+            if dur is None:
+                raise ValueError(f"{path.name} has no audio track and no readable picture length")
+            if max_seconds is not None:
+                dur = min(dur, max_seconds)
+            return np.zeros((2, int(round(dur * sr))), np.float32)
         data, in_sr = _decode_av(path, max_seconds)
     else:
         import soundfile as sf
@@ -84,6 +104,7 @@ def list_sources(roots: list[str], limit: int = 300) -> list[dict[str, Any]]:
     """AV generations under ``roots``, newest first.
 
     In each folder a ``generated.wav`` sidecar wins over the video beside it.
+    Videos without an audio track come back as kind ``silent``.
     Bounded: at most ``limit`` results and 20k directory entries per root, so a
     huge cache can't stall the request.
     """
@@ -106,13 +127,13 @@ def list_sources(roots: list[str], limit: int = 300) -> list[dict[str, Any]]:
             for n in filenames:
                 if Path(n).suffix.lower() in VIDEO_EXTS and not n.startswith("."):
                     p = Path(dirpath) / n
-                    if has_audio(p):
-                        found.append((p.stat().st_mtime, p, "video"))
+                    found.append((p.stat().st_mtime, p, "video" if has_audio(p) else "silent"))
     found.sort(key=lambda t: t[0], reverse=True)
     out = []
     for mtime, p, kind in found[:limit]:
         out.append({
-            "id": source_id(p), "kind": kind, "name": f"{p.parent.parent.name}/{p.parent.name}/{p.name}",
+            "id": source_id(p), "kind": kind, "silent": kind == "silent",
+            "name": f"{p.parent.parent.name}/{p.parent.name}/{p.name}",
             "mtime": mtime, "path": str(p), "prompt": read_prompt(p),
         })
     return out
@@ -121,8 +142,7 @@ def list_sources(roots: list[str], limit: int = 300) -> list[dict[str, Any]]:
 def has_audio(path: Path) -> bool:
     """Whether a video has an audio stream (container header only, milliseconds).
 
-    FUK writes silent mp4s too (Wan, SeedVR upscales). There's nothing to
-    match in those, so they aren't offered.
+    FUK writes silent mp4s too (Wan, SeedVR upscales).
     """
     try:
         import av

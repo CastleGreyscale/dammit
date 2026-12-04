@@ -114,8 +114,12 @@ def loop_to(x: np.ndarray, n: int, sr: int, xfade_s: float = 1.0) -> np.ndarray:
     return out[:, :n]
 
 
+SILENT_RMS = 1e-5            # −100 dBFS: below this the original has no floor to match
+
+
 def render_bed(effects: np.ndarray, sr: int, bed: dict[str, Any], events: list[dict[str, Any]],
-               load_candidate: Callable[[int, float, float], np.ndarray]) -> tuple[np.ndarray, np.ndarray, dict]:
+               load_candidate: Callable[[int, float, float], np.ndarray],
+               silent_lufs: float = -30.0) -> tuple[np.ndarray, np.ndarray, dict]:
     """(bed layer, mask for the original effects, info) for a swapped bed.
 
     The library ambience starts at its matched window and is crossfade-looped
@@ -123,6 +127,11 @@ def render_bed(effects: np.ndarray, sr: int, bed: dict[str, Any], events: list[d
     effects outside every event span. ``replace`` (the default) silences the
     original outside event spans, so the events, kept or swapped, still sit on
     top. ``layer`` keeps the original and adds the bed under it.
+
+    A silent source (a picture with no audio) has no floor to match: the ratio
+    would hit the −36 dB clamp. So the bed is levelled to ``silent_lufs``
+    instead (``match.silent_bed_lufs``). −30 LUFS sits an ambience well under
+    dialogue mixed near −24, and the gain slider trims from there.
     """
     ch, total = effects.shape
     d = bed.get("decision") or {}
@@ -142,7 +151,15 @@ def render_bed(effects: np.ndarray, sr: int, bed: dict[str, Any], events: list[d
         inside[int(ev["start"] * sr):int(ev["end"] * sr)] = True
     ref = _rms(effects[:, ~inside]) if (~inside).sum() > sr * 0.2 else _rms(effects)
     got = _rms(layer)
-    auto_db = float(np.clip(20 * np.log10(ref / got), -36, 24)) if got > 1e-7 else 0.0
+    level = "floor"
+    if ref < SILENT_RMS:
+        from dammit.core.mix.loudness import SILENCE, integrated_lufs
+
+        lu = integrated_lufs(layer, sr)
+        auto_db = float(np.clip(silent_lufs - lu, -36, 24)) if lu > SILENCE else 0.0
+        level = f"{silent_lufs:g} LUFS"
+    else:
+        auto_db = float(np.clip(20 * np.log10(ref / got), -36, 24)) if got > 1e-7 else 0.0
     gain_db = auto_db + float(d.get("gain_db", 0.0))
     fade = int(0.05 * sr)
     layer *= (10 ** (gain_db / 20)) * _fade(total, fade, fade)[None, :]
@@ -152,7 +169,7 @@ def render_bed(effects: np.ndarray, sr: int, bed: dict[str, Any], events: list[d
         k = np.ones(int(0.03 * sr), np.float32) / int(0.03 * sr)       # soften the edges
         mask = np.convolve(mask, k, mode="same").astype(np.float32)
     return layer, mask, {"file_id": int(d["file_id"]), "gain_db": round(gain_db, 2),
-                         "blend": d.get("blend", "replace")}
+                         "blend": d.get("blend", "replace"), "level": level}
 
 
 def render_swaps(effects: np.ndarray, sr: int, events: list[dict[str, Any]],
