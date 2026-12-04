@@ -25,3 +25,7 @@ export const TABS = [
   { id: 'generate', label: 'Generate' },
   { id: 'mix', label: 'Mix' },
 ];
+
+// dataTransfer type carried by a dragged result row (value: catalog file id).
+// Sidebar playlists accept it; a playlist view uses it to reorder.
+export const DRAG_FILE_TYPE = 'application/x-dammit-file';

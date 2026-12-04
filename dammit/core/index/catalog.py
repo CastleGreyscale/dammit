@@ -32,6 +32,8 @@ from dammit.core.index.fields import DescriptiveFields
 from dammit.core.index.metadata import AudioMeta
 from dammit.core.index.ucs import UcsTable
 
+# Additive tables (CREATE IF NOT EXISTS) don't bump this: an older DAMMIT
+# opening a newer catalog just ignores tables it doesn't know.
 SCHEMA_VERSION = 1
 
 _SCHEMA = """
@@ -134,6 +136,29 @@ CREATE TABLE IF NOT EXISTS embeddings (
     row        INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS embeddings_file ON embeddings(file_id, model_id);
+
+-- Saved sounds. Items reference file ids, which survive moves and renames
+-- (see move_file), so a playlist follows a library that gets reorganised.
+CREATE TABLE IF NOT EXISTS playlists (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL,
+    kind        TEXT NOT NULL DEFAULT 'user',   -- liked | user
+    description TEXT,
+    created     REAL,
+    updated     REAL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS playlists_one_liked ON playlists(kind) WHERE kind='liked';
+
+CREATE TABLE IF NOT EXISTS playlist_items (
+    playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+    file_id     INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+    position    REAL NOT NULL,
+    t           REAL,          -- audition start (the match_t it was saved from)
+    added       REAL,
+    PRIMARY KEY (playlist_id, file_id)
+);
+CREATE INDEX IF NOT EXISTS playlist_items_file  ON playlist_items(file_id);
+CREATE INDEX IF NOT EXISTS playlist_items_order ON playlist_items(playlist_id, position);
 """
 
 # Columns returned for result lists (no big JSON blobs).
@@ -143,7 +168,9 @@ _LIST_COLS = """
     r.path AS root_path, r.label AS root_label, r.online AS root_online,
     m.description, m.fx_name, m.keywords, m.library, m.manufacturer,
     m.ucs_catid, m.ucs_category, m.ucs_subcategory, m.ucs_source,
-    m.user_category, m.creator_id, m.source_id
+    m.user_category, m.creator_id, m.source_id,
+    EXISTS (SELECT 1 FROM playlist_items pi JOIN playlists p ON p.id=pi.playlist_id
+            WHERE pi.file_id=f.id AND p.kind='liked') AS liked
 """
 
 _TOKEN_RE = re.compile(r"\w+", re.UNICODE)
@@ -378,10 +405,16 @@ class Catalog:
         )
 
     # ------------------------------------------------------------------ queries
-    def _filter_sql(self, filters: dict[str, Any] | None) -> tuple[str, list[Any]]:
-        where = ["f.status='ok'", "r.enabled=1"]
+    def _filter_sql(self, filters: dict[str, Any] | None,
+                    include_unavailable: bool = False) -> tuple[str, list[Any]]:
+        # include_unavailable: playlists keep showing missing files and files on
+        # disabled roots (greyed out), the way a music app keeps unavailable tracks.
+        where = [] if include_unavailable else ["f.status='ok'", "r.enabled=1"]
         params: list[Any] = []
         f = filters or {}
+        if f.get("playlist_id") is not None:
+            where.append("f.id IN (SELECT file_id FROM playlist_items WHERE playlist_id=?)")
+            params.append(int(f["playlist_id"]))
         if f.get("catids"):
             ids = list(f["catids"])
             where.append(f"m.ucs_catid IN ({','.join('?' * len(ids))})")
@@ -414,7 +447,7 @@ class Catalog:
             where.append("f.channels>2")
         if f.get("online_only"):
             where.append("r.online=1")
-        return " AND ".join(where), params
+        return " AND ".join(where) or "1", params
 
     def has_filters(self, filters: dict[str, Any] | None) -> bool:
         return bool(self._filter_sql(filters)[1]) or bool(

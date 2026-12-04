@@ -47,6 +47,9 @@
   --color-accent-dim: rgba(45, 212, 191, 0.12);
   --color-selection: rgba(45, 212, 191, 0.10);
 
+  /* Saved (♥ follows the accent, as music apps tint it with their brand colour) */
+  --color-liked: var(--color-primary-400);
+
   /* Waveform */
   --wave-idle: var(--color-gray-500);
   --wave-played: var(--color-primary-400);

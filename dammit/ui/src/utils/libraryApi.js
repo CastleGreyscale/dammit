@@ -73,3 +73,22 @@ export function getPeaks(id, buckets = 200) {
     },
   };
 }
+
+// ---------------------------------------------------------------- playlists
+// Liked is a playlist too (kind 'liked'); liked_id comes back with the list.
+const post = (path, body) => apiFetch(path, { method: 'POST', body: JSON.stringify(body || {}) });
+
+export const listPlaylists = () => apiFetch('/library/playlists');
+export const createPlaylist = (name, fileIds = [], t = null) =>
+  post('/library/playlists', { name, file_ids: fileIds, t });
+export const renamePlaylist = (id, name) =>
+  apiFetch(`/library/playlists/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+export const deletePlaylist = (id) => apiFetch(`/library/playlists/${id}`, { method: 'DELETE' });
+export const browsePlaylist = (id, filters) => post(`/library/playlists/${id}/browse`, { filters });
+export const addToPlaylist = (id, fileIds, t = null) =>
+  post(`/library/playlists/${id}/add`, { file_ids: fileIds, t });
+export const removeFromPlaylist = (id, fileIds) =>
+  post(`/library/playlists/${id}/remove`, { file_ids: fileIds });
+export const movePlaylistItem = (id, fileId, beforeId) =>
+  post(`/library/playlists/${id}/move`, { file_id: fileId, before_id: beforeId });
+export const filePlaylists = (fileId) => apiFetch(`/library/file/${fileId}/playlists`);

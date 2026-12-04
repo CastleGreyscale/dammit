@@ -2,21 +2,34 @@
  * FileDetail — big waveform, transport, and every piece of metadata for one file.
  */
 import { useEffect, useState } from 'react';
-import { getFile } from '../utils/libraryApi';
+import { filePlaylists, getFile } from '../utils/libraryApi';
 import { formatBytes, formatChannels, formatDuration, formatSr, formatTime } from '../utils/helpers';
 import { player, useAudition } from '../hooks/useAudition';
 import Waveform from './Waveform';
-import { Play, Pause, Similar, Sparkles } from './Icons';
+import { BookmarkPlus, Heart, HeartFilled, Play, Pause, Similar, Sparkles } from './Icons';
 
 function Field({ k, v }) {
   if (v == null || v === '') return null;
   return <><dt>{k}</dt><dd>{String(v)}</dd></>;
 }
 
-export default function FileDetail({ file, onSimilar, semanticReady, onSendToGenerate }) {
+export default function FileDetail({
+  file, onSimilar, semanticReady, onSendToGenerate,
+  playlists = [], likedId, onToggleLike, onOpenSave, onViewPlaylist,
+}) {
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState(null);
+  const [savedIn, setSavedIn] = useState([]);
   const audition = useAudition();
+
+  // Re-read memberships whenever the playlist list changes: every save/remove
+  // refreshes it, wherever it came from.
+  useEffect(() => {
+    if (!file) { setSavedIn([]); return undefined; }
+    let alive = true;
+    filePlaylists(file.id).then((r) => alive && setSavedIn(r.playlist_ids)).catch(() => {});
+    return () => { alive = false; };
+  }, [file?.id, playlists]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!file) { setDetail(null); return undefined; }
@@ -61,6 +74,27 @@ export default function FileDetail({ file, onSimilar, semanticReady, onSendToGen
           </button>
         )}
       </div>
+      {onToggleLike && (
+        <div className="dm-row dm-detail-save">
+          <button className={`dm-btn ${file.liked ? 'dm-btn-toggled' : ''}`} onClick={() => onToggleLike(file)}
+                  title={file.liked ? 'Remove from Liked (L)' : 'Like (L)'}>
+            {file.liked ? <HeartFilled size={14} className="dm-liked" /> : <Heart size={14} />}
+            {file.liked ? 'Liked' : 'Like'}
+          </button>
+          <button className="dm-btn dm-detail-save-btn" onClick={(e) => onOpenSave(file, e.currentTarget)} title="Save in a playlist (S)">
+            <BookmarkPlus size={14} /> Save in…
+          </button>
+        </div>
+      )}
+      {savedIn.some((id) => id !== likedId) && (
+        <div className="dm-detail-savedin">
+          <span className="dm-muted dm-small">In</span>
+          {playlists.filter((p) => p.id !== likedId && savedIn.includes(p.id)).map((p) => (
+            <button key={p.id} className="dm-chip dm-chip--free dm-chip--btn" onClick={() => onViewPlaylist(p)}
+                    title={`Open “${p.name}”`}>{p.name}</button>
+          ))}
+        </div>
+      )}
       {audition.error && audition.fileId === file.id && <div className="dm-error-box dm-small">{audition.error}</div>}
       {err && <div className="dm-error-box dm-small">{err}</div>}
 

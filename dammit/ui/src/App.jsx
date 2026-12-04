@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import LibraryTab from './tabs/LibraryTab';
 import GenerateTab from './tabs/GenerateTab';
 import MatchTab from './tabs/MatchTab';
-import PlaceholderTab from './tabs/PlaceholderTab';
+import MixTab from './tabs/MixTab';
 import Footer from './components/Footer';
 import JobModal from './components/JobModal';
 import { useJob } from './hooks/useJob';
@@ -37,6 +37,7 @@ export default function App() {
   const indexJob = useJob({ onDone: refreshStatus });
   const genJob = useJob();
   const matchJob = useJob();
+  const mixJob = useJob();
   const [pendingInput, setPendingInput] = useState(null);
 
   // Initial load; reattach to jobs left running by a previous page.
@@ -70,13 +71,22 @@ export default function App() {
     }
   }, [matchJob]);
 
+  const startMixJob = useCallback(async (promise) => {
+    try {
+      const r = await promise;
+      mixJob.attach(r.job_id);
+    } catch (e) {
+      setServerError(e.message);
+    }
+  }, [mixJob]);
+
   const sendToGenerate = useCallback((file) => {
     setPendingInput({ kind: 'library', id: file.id, name: file.filename, duration: file.duration });
     setActiveTab('generate');
   }, [setActiveTab]);
 
   // The footer follows whichever job is running, else whichever finished last.
-  const all = [genJob, matchJob, indexJob];
+  const all = [genJob, matchJob, mixJob, indexJob];
   const footer = all.find((j) => j.running)
     || all.reduce((a, b) => ((b.job?.updated_at || 0) > (a.job?.updated_at || 0) ? b : a));
 
@@ -116,6 +126,8 @@ export default function App() {
           />
         ) : activeTab === 'match' ? (
           <MatchTab matchJob={matchJob} startJob={startMatchJob} onError={setServerError} />
+        ) : activeTab === 'mix' ? (
+          <MixTab mixJob={mixJob} startJob={startMixJob} onError={setServerError} />
         ) : activeTab === 'generate' ? (
           <GenerateTab
             genJob={genJob}
@@ -125,7 +137,7 @@ export default function App() {
             onError={setServerError}
           />
         ) : (
-          <PlaceholderTab tab={activeTab} />
+          null
         )}
       </main>
       <Footer

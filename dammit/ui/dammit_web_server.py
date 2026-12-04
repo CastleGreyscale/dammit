@@ -4,6 +4,7 @@ Core routes live here (health, config, job progress/status/cancel). Feature
 routes come from ``setup_<feature>_routes`` modules:
 
     library_endpoints.py   roots, scan/embed jobs, search, audition, peaks
+    playlist_endpoints.py  Liked + playlists (saved sounds)
     (M2) generate_endpoints.py, (M3) match_endpoints.py, (M4) mix_endpoints.py
 """
 
@@ -33,12 +34,15 @@ from dammit import __version__
 from dammit.core.config import load_defaults
 from dammit.core.engines.service import GenerateService
 from dammit.core.match.service import MatchService
+from dammit.core.mix.service import MixService
 from dammit.paths import CONFIG_DIR, UI_DIR
 from dammit.ui.dammit_logger import log
 from dammit.ui.generate_endpoints import setup_generate_routes
 from dammit.ui.jobs import JobManager, install_output_capture
 from dammit.ui.library_endpoints import LibraryState, setup_library_routes
 from dammit.ui.match_endpoints import setup_match_routes
+from dammit.ui.mix_endpoints import setup_mix_routes
+from dammit.ui.playlist_endpoints import setup_playlist_routes
 
 # ---------------------------------------------------------------------------
 # Startup
@@ -62,6 +66,7 @@ log.info("Generate", f"{len(generator.models)} model(s) in models.json; "
 matcher = MatchService(CFG, library, generator, log=log.info)
 log.info("Match", f"sessions: {matcher.store.root}; demucs: "
          f"{'found' if matcher.separator.available else 'missing (matching the full mix)'}")
+mixer = MixService(CFG, matcher, log=log.info)
 
 # GET polls / SSE streams to these paths are noise in the access log.
 _QUIET_ACCESS_PATHS = ("/api/progress/", "/api/status", "/api/library/peaks/",
@@ -170,8 +175,10 @@ async def demo_job(seconds: float = 5.0):
 
 
 setup_library_routes(app, state=library, jobs=jobs, log=log)
+setup_playlist_routes(app, playlists=library.playlists)
 setup_generate_routes(app, service=generator, jobs=jobs, log=log)
 setup_match_routes(app, service=matcher, jobs=jobs, log=log)
+setup_mix_routes(app, service=mixer, jobs=jobs, log=log)
 
 # A production build (bun run build) is served from the backend directly, so
 # the app works without the Vite dev server.

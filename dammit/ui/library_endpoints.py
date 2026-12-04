@@ -24,6 +24,7 @@ from dammit.core.config import load_defaults, resolve_index_dir, save_library_ro
 from dammit.core.index.catalog import Catalog
 from dammit.core.index.embed_job import run_embedding
 from dammit.core.index.embedder import EmbedderHolder
+from dammit.core.index.playlists import Playlists
 from dammit.core.index.scanner import scan_library
 from dammit.core.index.search import Searcher
 from dammit.core.index.ucs import UcsTable, get_table
@@ -53,6 +54,7 @@ class LibraryState:
         self.store = VectorStore(self.catalog, self.cfg["embed"]["model_id"],
                                  self.cfg["embed"].get("device", "auto"))
         self.searcher = Searcher(self.catalog, self.cfg, self.embedders, self.store)
+        self.playlists = Playlists(self.catalog)
         self.peaks_dir = self.index_dir / "peaks"
         self.peaks_dir.mkdir(parents=True, exist_ok=True)
 
@@ -79,6 +81,7 @@ class Filters(BaseModel):
     min_sr: int | None = None
     channels: str | None = None       # mono | stereo | multi
     online_only: bool = False
+    playlist_id: int | None = None    # search within one playlist (Liked included)
 
 
 class SearchRequest(BaseModel):

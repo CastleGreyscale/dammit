@@ -9,6 +9,7 @@ import { audioSrc } from '../utils/sources';
 
 const audio = typeof Audio !== 'undefined' ? new Audio() : null;
 const listeners = new Set();
+const endedListeners = new Set();
 let state = { fileId: null, playing: false, time: 0, duration: 0, error: null };
 
 function emit(patch) {
@@ -22,7 +23,10 @@ if (audio) {
   audio.addEventListener('durationchange', () => emit({ duration: audio.duration || 0 }));
   audio.addEventListener('play', () => emit({ playing: true, error: null }));
   audio.addEventListener('pause', () => emit({ playing: false }));
-  audio.addEventListener('ended', () => emit({ playing: false, time: 0 }));
+  audio.addEventListener('ended', () => {
+    emit({ playing: false, time: 0 });
+    endedListeners.forEach((l) => l(state.fileId));
+  });
   audio.addEventListener('error', () => emit({ playing: false, error: 'Cannot play this file (offline?)' }));
 }
 
@@ -50,6 +54,11 @@ export const player = {
     if (state.fileId !== fileId) { player.play(fileId, t); return; }
     try { audio.currentTime = t; } catch (_) { /* ignore */ }
     if (!state.playing) audio.play().catch(() => {});
+  },
+  /** Subscribe to natural end-of-file (not pause/stop). Returns an unsubscribe. */
+  onEnded(fn) {
+    endedListeners.add(fn);
+    return () => endedListeners.delete(fn);
   },
   stop() {
     if (!audio) return;

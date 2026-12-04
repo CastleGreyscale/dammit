@@ -6,10 +6,11 @@ do what FUK does.
 
 ## Layout
 - `dammit/core/` — no web code. `index/` (catalog, scanner, metadata, ucs,
-  fields, embedder, embed_job, vectors, search), `engines/` (M2: registry,
+  fields, embedder, embed_job, vectors, search, playlists), `engines/` (M2: registry,
   diffsynth_backend, runner_base, `<family>.py` runners, generations store,
   inputs, service), `match/` (M3: media, separate, events, matcher, render,
-  session, service), `audio_io.py`, `config.py`, `task.py`. Later: `mix/` (M4).
+  session, service), `mix/` (M4: loudness, mixer, mux, service), `audio_io.py`,
+  `config.py`, `task.py`.
 - `dammit/ui/` — FastAPI server **and** the React app (same as FUK).
   `dammit_web_server.py` (core routes), `jobs.py` (job records/SSE/capture),
   `*_endpoints.py` feature routes, `src/` React.
@@ -21,6 +22,8 @@ do what FUK does.
   `Versions.md`. DiffSynth-Studio is pinned to the **same SHA as FUK**
   (`acf2ad2`, 2.1.9) with FUK's patches; bump both projects together.
 - `dammit/resources/ucs/ucs_v8_2_1.csv` — official UCS table (753 CatIDs).
+- `web/` — static landing site, built from fuk-ai.io (`../fuk/web`); see `web/README.md`.
+  Its Mix demo is a JS port of `mix/loudness.py`: port loudness changes there too.
 
 ## Run / test
 - `./setup.sh` (`DAMMIT_VENV`, `DAMMIT_TORCH_INDEX`, `DAMMIT_SKIP_DIFFSYNTH`,
@@ -65,6 +68,9 @@ do what FUK does.
 - Shard `.npy` is written before its catalog transaction; an unrecorded shard
   is an orphan and harmless. Never record rows for a shard not yet on disk.
 - Embed workers are **spawned**, not forked (the server has CUDA initialised).
+- Playlists (Liked is the `kind='liked'` playlist) store catalog file ids, never
+  paths, so they follow moves; missing files stay listed. Search within one is
+  just `filters.playlist_id`.
 
 ## Generate invariants (M2)
 - LTX audio output leads its input by 1054 samples (22 ms @ 48 kHz) and is
@@ -83,3 +89,10 @@ do what FUK does.
   `/api/match/sources` must not return paths.
 - No embeddings → analysis skips CLAP entirely (the suite relies on this: no
   model load in tests).
+
+## Mix invariants (M4)
+- Loudness is BS.1770-4 at 48 kHz (`mix/loudness.py`); the reference-tone
+  test (−3.01 / 0.00 / −20.00 LUFS) must keep passing.
+- Video is always stream-copied (`add_stream_from_template`), never
+  re-encoded; audio is fitted to the picture's duration.
+- Write-back beside FUK sources is opt-in and only ever creates `*_dammit.*`.

@@ -22,7 +22,7 @@ matches and builds the sound.
 | M1 | Indexing + search: scanner, BWF/iXML/UCS metadata, CLAP embeddings, Library tab | done |
 | M2 | DiffSynth audio engines (Generate tab): LTX-2.5 text→audio, retake, variation; ACE-Step 1.5 music, cover, repaint | done |
 | M3 | Matching (separate → detect → match → swap / generate), Match tab | done (first pass) |
-| M4 | Mixing and export | planned |
+| M4 | Mixing and export: BS.1770 loudness targets, true-peak limiter, dialogue ducking, video mux | done |
 
 ## Install and run
 
@@ -47,8 +47,26 @@ Keys:
 - `Space` plays or pauses.
 - `Enter` plays from the best-matching point, marked in amber.
 - `Esc` stops.
+- `L` likes or unlikes the selected sound.
+- `S` opens **Save in…**.
+- `Delete` removes the sound from the playlist you're viewing.
 
 You can drag a result into a DAW or onto the desktop (Chromium browsers).
+
+### Saving sounds: Liked and playlists
+
+It works like a music app:
+- **♥** on a result, or **Like** in its detail panel, adds the sound to **Liked**.
+- **Save in…** opens a checklist of Liked and every playlist. Ticking a playlist adds the sound and unticking removes it. Each tick is saved right away. Type a name and press Enter to create a playlist with the sound already in it.
+- Dragging a result onto a playlist in the sidebar's **Saved** card also adds it.
+
+Click a playlist to view it in its own order. Liked lists newest first.
+- Drag rows to reorder a playlist.
+- Typing searches inside the playlist. All search modes and filters work there.
+- **Play** with **Play through** on plays the playlist start to finish.
+- Each saved sound keeps the point it was auditioned from when you saved it, such as the best-matching window of a semantic search. Playback from the playlist starts at that point.
+
+Playlists live in the catalog and follow files by id, so moving or renaming a sound on disk doesn't break them. A file that has gone missing stays in its playlists, greyed out, as an unavailable track does in a music app. Deleting the catalog deletes the playlists too.
 
 ## Using the Match tab
 
@@ -65,6 +83,16 @@ Match upgrades the scratch audio of an AV generation from your library.
 3. Choose **Keep**, **Swap** (the library sound, onset-aligned and level-matched), **Generate** (swap, then an LTX-2.5 variation of it in context) or **Mute**, then **Render**.
    - A/B the render against the source.
    - Drag `mix.wav` or `fx.wav` into a DAW.
+
+## Using the Mix tab
+
+1. Pick a match session and choose which render to use. **original** keeps the untouched effects.
+2. Set the dialogue and effects gains and mutes, and optionally duck the effects under dialogue.
+3. Pick a loudness target: −14 streaming, −16 web, −23 EBU R128, −24 ATSC, or match the source. Set the true-peak ceiling.
+4. **Export** writes:
+   - `mix.wav` (24-bit), plus the post-fader stems;
+   - when the source has picture, the original video with the new track, copied rather than re-encoded (MP4/AAC or MOV/PCM);
+   - with **Also save next to the FUK generation** ticked, `generated_dammit.mp4` beside the FUK clip.
 
 ## Using the Generate tab
 
@@ -102,4 +130,4 @@ Everything lives in `dammit/config/defaults.json`. On a development machine this
 ./venv/bin/ruff check dammit tests
 ```
 
-See [CLAUDE.md](CLAUDE.md) for conventions, [docs/INDEXING.md](docs/INDEXING.md) for how the index works , [docs/GENERATE.md](docs/GENERATE.md) for the diffusion side and [docs/MATCHING.md](docs/MATCHING.md) for matching.
+See [CLAUDE.md](CLAUDE.md) for conventions, [docs/INDEXING.md](docs/INDEXING.md) for how the index works , [docs/GENERATE.md](docs/GENERATE.md) for the diffusion side, [docs/MATCHING.md](docs/MATCHING.md) for matching and [docs/MIXING.md](docs/MIXING.md) for mixing and export.

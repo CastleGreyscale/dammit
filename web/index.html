@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#080b10">
+
+    <!-- Primary Meta Tags -->
+    <title>DAMMIT - Diffusion Audio Matching, Mixing &amp; Indexing Toolkit | Local AI Sound Pipeline</title>
+    <meta name="title" content="DAMMIT - Diffusion Audio Matching, Mixing & Indexing Toolkit | Local AI Sound Pipeline">
+    <meta name="description" content="Local-first sound pipeline for AI video. Index a large SFX library, match the scratch audio of an AV generation to real library sounds, vary them with diffusion, and mix to a loudness target back onto the picture.">
+    <meta name="keywords" content="sound effects library, SFX search, UCS, CLAP, audio matching, AI video sound, LTX-2.5 audio, ACE-Step, loudness, BS.1770, EBU R128, local AI, FUK">
+    <meta name="author" content="Brad Larson">
+    <meta name="robots" content="index, follow">
+    <!-- TODO: confirm the domain before deploying (canonical + og:url) -->
+    <link rel="canonical" href="https://dammit-ai.io/">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://dammit-ai.io/">
+    <meta property="og:title" content="DAMMIT - Local AI Sound Pipeline">
+    <meta property="og:description" content="Index your SFX library, match AI scratch audio to real sounds, mix to a loudness target. Your hardware, your library.">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary">
+    <meta property="twitter:title" content="DAMMIT - Local AI Sound Pipeline">
+    <meta property="twitter:description" content="Index your SFX library, match AI scratch audio to real sounds, mix to a loudness target. Your hardware, your library.">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "DAMMIT - Diffusion Audio Matching, Mixing & Indexing Toolkit",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Linux",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "description": "Local-first sound pipeline: SFX library indexing and search, matching of AI-generated scratch audio to library sounds, diffusion audio generation and loudness-targeted mixing.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link rel="stylesheet" href="./css/header.css">
+    <link rel="stylesheet" href="./css/landing.css">
+    <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+
+<!-- ================================================================ Header -->
+<header class="site-header">
+    <div class="nav">
+        <a class="brand" href="./index.html" aria-label="DAMMIT home">
+            <img src="./images/dammit_mark.svg" alt="">
+            <b>DAMMIT</b>
+            <span>Diffusion Audio Matching, Mixing &amp; Indexing</span>
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+            <a href="#index">Index</a>
+            <a href="#match">Match</a>
+            <a href="#mix">Mix</a>
+            <a href="#engines">Engines</a>
+            <a href="#roadmap">Roadmap</a>
+            <a href="https://github.com/CastleGreyscale/dammit/tree/main/docs" target="_blank" rel="noopener">Docs</a>
+        </nav>
+        <div class="sisters">
+            <button type="button" class="sisters-btn" aria-expanded="false" aria-controls="sisters-menu">
+                Sisters
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="sisters-menu" id="sisters-menu">
+                <div class="sisters-panel">
+                    <div class="sisters-head">The family</div>
+                    <a class="sister" href="https://fuk-ai.io/" target="_blank" rel="noopener">
+                        <span class="sister-logo"><img src="./images/sisters/fuk_sm.svg" alt=""></span>
+                        <span>
+                            <b>FUK</b>
+                            <small>Framework for Unified Kreation</small>
+                            <em>Makes the pictures: local image and video generation into multi-layer EXR. DAMMIT makes them sound right.</em>
+                        </span>
+                        <span class="sister-url">fuk-ai.io &#8599;</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="nav-icons">
+            <a class="opt" href="https://bradwalter.substack.com/" target="_blank" rel="noopener" aria-label="Substack">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22.539 8.242H1.46V5.406h21.08v2.836zM1.46 10.812V24L12 18.11 22.54 24V10.812H1.46zM22.54 0H1.46v2.836h21.08V0z"/></svg>
+            </a>
+            <a class="opt" href="https://github.com/CastleGreyscale/dammit" target="_blank" rel="noopener" aria-label="GitHub">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+            </a>
+            <a class="nav-cta" href="#install">Get DAMMIT</a>
+        </div>
+    </div>
+</header>
+
+<main>
+
+<!-- ================================================================== Hero -->
+<section class="hero">
+    <div class="wrap hero-inner">
+        <a class="pill" href="#mix"><b>NEW</b> Mix: loudness targets and video mux</a>
+        <h1>AI scratch audio, <em>swapped for real sound.</em></h1>
+        <p class="hero-sub">DAMMIT indexes your sound-effects library, splits the scratch track of an AI video into sound events, and finds the library sound for each one. Swap it in or vary it with diffusion, then mix to a loudness target and put it back on the picture. All on your own GPU.</p>
+        <div class="hero-cta">
+            <a class="btn btn-primary" href="#install">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                Install DAMMIT
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/CastleGreyscale/dammit/tree/main/docs" target="_blank" rel="noopener">Read the docs</a>
+        </div>
+        <div class="hero-meta">
+            <span>Free &amp; Apache-2.0</span>
+            <span>Linux · NVIDIA GPU</span>
+            <span>Built for 300k-file libraries</span>
+            <span>No telemetry</span>
+        </div>
+
+        <div class="window reveal" id="hero-player">
+            <div class="window-bar">
+                <div class="window-title">DAMMIT · <b>rain_street_sh010</b> · 3 events + bed</div>
+                <div class="window-tag">synthesised in your browser</div>
+            </div>
+            <div class="timeline tall" role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+                <canvas aria-hidden="true"></canvas>
+                <div class="playhead"></div>
+            </div>
+            <div class="transport">
+                <button type="button" class="play" aria-label="Play">
+                    <svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+                    <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+                </button>
+                <div class="seg" role="group" aria-label="Listen to">
+                    <button type="button" data-ab="source" aria-pressed="false">Scratch</button>
+                    <button type="button" data-ab="render" class="hot" aria-pressed="true">DAMMIT</button>
+                </div>
+                <span class="time">0:00.0 / 0:08.0</span>
+                <span class="transport-note">Flip between them while it plays. Swaps are level-matched, as DAMMIT does.</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ================================================================ 01 Index -->
+<section class="section" id="index">
+    <div class="wrap split">
+        <div class="split-copy reveal">
+            <div class="section-head">
+                <div class="eyebrow" data-n="01">Index &amp; search</div>
+                <h2>Your whole library. One search box.</h2>
+                <p>Point DAMMIT at your library folders. Scanning reads BWF, iXML and UCS metadata without decoding a note. Then CLAP embeds the audio, so you can search by description, by category, or by dropping in a sound you already have.</p>
+            </div>
+            <div class="stats">
+                <div class="stat"><b>68,485</b><span>files indexed<br>1.06 TB, 460 h</span></div>
+                <div class="stat"><b>2 h 12</b><span>to embed it all<br>over gigabit NFS</span></div>
+                <div class="stat"><b>0.85</b><span>precision@10<br>hybrid search</span></div>
+            </div>
+            <ul class="ticks">
+                <li><span><b>Moves don't break anything.</b> Files are tracked by a quick hash, so a renamed or moved file keeps its embeddings and playlists.</span></li>
+                <li><span><b>Offline drives stay indexed.</b> Unplug a root and its rows wait for it to come back.</span></li>
+                <li><span><b>Audition like a music app.</b> Liked, playlists, play-through, and drag any result straight into your DAW.</span></li>
+            </ul>
+            <p class="fine" style="margin-top:1rem">Numbers from the first real run on BOOM ONE. <a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/INDEXING.md" target="_blank" rel="noopener">How the index works &rarr;</a></p>
+        </div>
+
+        <div class="demo reveal" id="search-demo">
+            <div class="demo-bar">
+                <span class="demo-file"><b>Library</b> · 68,485 files · 666 CatIDs</span>
+                <div class="seg" role="group" aria-label="Search mode">
+                    <button type="button" data-mode="text" aria-pressed="false">Text</button>
+                    <button type="button" data-mode="sound" aria-pressed="false">Sound</button>
+                    <button type="button" data-mode="hybrid" class="hot" aria-pressed="true">Hybrid</button>
+                </div>
+            </div>
+            <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span class="search-q" aria-live="polite">heavy wooden door slam</span>
+                <kbd>/</kbd>
+            </div>
+            <div class="chips" role="group" aria-label="Example searches">
+                <button type="button" data-q="0" aria-pressed="true">heavy wooden door slam</button>
+                <button type="button" data-q="1" aria-pressed="false">footsteps on wet pavement</button>
+                <button type="button" data-q="2" aria-pressed="false">rain on a car roof</button>
+            </div>
+            <ol class="results"></ol>
+            <div class="readout">&nbsp;</div>
+        </div>
+    </div>
+</section>
+
+<!-- ================================================================ 02 Match -->
+<section class="section" id="match">
+    <div class="wrap split flip">
+        <div class="demo reveal" id="match-demo">
+            <div class="demo-bar">
+                <span class="demo-file"><b>session</b> · rain_street_sh010 · 48 kHz</span>
+                <button type="button" class="play sm" aria-label="Play render">
+                    <svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+                    <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+                </button>
+            </div>
+            <div class="timeline short" role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+                <canvas aria-hidden="true"></canvas>
+                <div class="playhead"></div>
+            </div>
+            <ul class="events" aria-label="Sound events"></ul>
+            <div class="readout"></div>
+        </div>
+
+        <div class="split-copy reveal">
+            <div class="section-head">
+                <div class="eyebrow" data-n="02">Matching</div>
+                <h2>Every sound event, matched to your library.</h2>
+                <p>Analyse splits dialogue from effects, finds the sound events and the bed under them, and matches each one against the index. For a FUK generation it also searches with the shot's own prompt. Then you decide, event by event.</p>
+            </div>
+            <ul class="ticks">
+                <li><span><b>Swap.</b> The library sound lands with its attack on the event's onset, refined by envelope correlation and level-matched by RMS.</span></li>
+                <li><span><b>Generate.</b> Swap first, then an LTX-2.5 variation of the result in context, so it blends into the scene.</span></li>
+                <li><span><b>Keep or mute.</b> Leave what works. Drag on the timeline to add an event the detector missed.</span></li>
+            </ul>
+            <p class="fine" style="margin-top:1rem">Every render stays on the source timeline, sample for sample. The demo synthesises its sounds in your browser and the names are UCS-style examples. Generate needs a GPU, so it isn't here. <a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/MATCHING.md" target="_blank" rel="noopener">How matching works &rarr;</a></p>
+        </div>
+    </div>
+</section>
+
+<!-- ================================================================== 03 Mix -->
+<section class="section" id="mix">
+    <div class="wrap split">
+        <div class="split-copy reveal">
+            <div class="section-head">
+                <div class="eyebrow" data-n="03">Mix &amp; deliver</div>
+                <h2>Hit the number. Keep the picture.</h2>
+                <p>Set stem gains, duck effects under dialogue and pick a loudness target. DAMMIT measures BS.1770-4, catches true peaks with a lookahead limiter, then re-measures and tops up until the mix lands within 0.2 LU.</p>
+            </div>
+            <ul class="ticks">
+                <li><span><b>A meter you can check.</b> The standard's reference tones read −3.01, 0.00 and −20.00 LUFS, and the test suite keeps it that way.</span></li>
+                <li><span><b>Video is copied, never re-encoded.</b> The new track is fitted to the picture's length. Every video packet stays bit-identical.</span></li>
+                <li><span><b>Back beside the FUK clip.</b> Optionally writes <code>generated_dammit.mp4</code> next to the source. It never overwrites FUK's files.</span></li>
+            </ul>
+            <p class="fine" style="margin-top:1rem">The demo runs DAMMIT's meter and limiter, ported to JavaScript, on the render from above. <a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/MIXING.md" target="_blank" rel="noopener">Mixing and export &rarr;</a></p>
+        </div>
+
+        <div class="demo reveal" id="mix-demo">
+            <div class="demo-bar">
+                <span class="demo-file"><b>mix.wav</b> · 48 kHz · 24-bit</span>
+                <div class="seg sm" role="group" aria-label="Loudness target">
+                    <button type="button" data-lufs="-14" class="hot" aria-pressed="true">−14 Stream</button>
+                    <button type="button" data-lufs="-16" class="hot" aria-pressed="false">−16 Web</button>
+                    <button type="button" data-lufs="-23" class="hot" aria-pressed="false">−23 R128</button>
+                    <button type="button" data-lufs="-24" class="hot" aria-pressed="false">−24 ATSC</button>
+                </div>
+            </div>
+            <div class="timeline short" role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+                <canvas aria-hidden="true"></canvas>
+                <div class="playhead"></div>
+            </div>
+            <div class="lufs" aria-hidden="true">
+                <div class="lufs-track">
+                    <div class="lufs-fill"></div>
+                    <div class="lufs-mk src"></div>
+                    <div class="lufs-mk target"></div>
+                    <span class="lufs-lbl src">source</span>
+                    <span class="lufs-lbl target">target</span>
+                </div>
+                <div class="lufs-scale"></div>
+            </div>
+            <div class="slider-row">
+                <button type="button" class="play sm" aria-label="Play mix">
+                    <svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+                    <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+                </button>
+                <label for="ceiling">True-peak ceiling</label>
+                <input id="ceiling" type="range" min="-6" max="0" step="0.5" value="-1">
+                <output for="ceiling">−1.0 dBTP</output>
+            </div>
+            <div class="readout">&nbsp;</div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================== 04 Engines -->
+<section class="section" id="engines">
+    <div class="wrap">
+        <div class="section-head reveal">
+            <div class="eyebrow" data-n="04">The engines</div>
+            <h2>Open models, wired straight in.</h2>
+            <p>Diffusion runs through DiffSynth-Studio, pinned to the same commit as FUK. Point both apps at one models folder and they share the weights.</p>
+        </div>
+        <div class="lineup reveal">
+            <div class="lane">
+                <h3>Generate <span>●</span></h3>
+                <ul>
+                    <li><b>LTX-2.5 audio</b><span>text → audio · up to 20 s · 48 kHz</span></li>
+                    <li><b>Retake</b><span>regenerate marked regions, keep the rest</span></li>
+                    <li><b>Variation</b><span>strength is the starting noise level</span></li>
+                </ul>
+            </div>
+            <div class="lane">
+                <h3>Music <span>●</span></h3>
+                <ul>
+                    <li><b>ACE-Step 1.5</b><span>captions, lyrics, BPM, key</span></li>
+                    <li><b>Turbo</b><span>30 s of music in about a second</span></li>
+                    <li><b>Cover · Repaint</b><span>restyle or redo part of a track</span></li>
+                </ul>
+            </div>
+            <div class="lane">
+                <h3>Index &amp; match <span>●</span></h3>
+                <ul>
+                    <li><b>CLAP</b><span>larger_clap_general · 0.7 ms per window</span></li>
+                    <li><b>UCS v8.2.1</b><span>753 CatIDs · filename, iXML, bext</span></li>
+                    <li><b>HTDemucs</b><span>dialogue / effects separation</span></li>
+                </ul>
+            </div>
+            <div class="lane">
+                <h3>Mix &amp; deliver <span>●</span></h3>
+                <ul>
+                    <li><b>BS.1770-4</b><span>integrated loudness, gated</span></li>
+                    <li><b>True-peak limiter</b><span>4× oversampled · lookahead</span></li>
+                    <li><b>PyAV mux</b><span>MP4/AAC or MOV/PCM · stream copy</span></li>
+                </ul>
+            </div>
+        </div>
+        <div class="lineup-foot">
+            <p class="fine">An LTX-2.5 take is about 37 s at 30 steps on a 24 GB card, after a 15–30 s first load. Measured on an RTX 4090.</p>
+            <p class="fine"><a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/GENERATE.md" target="_blank" rel="noopener">The diffusion side &rarr;</a></p>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================ 05 Pipeline -->
+<section class="section" id="pipeline">
+    <div class="wrap">
+        <div class="section-head reveal">
+            <div class="eyebrow" data-n="05">Works with your tools</div>
+            <h2>Between the generator and the DAW.</h2>
+            <p>DAMMIT reads what FUK writes and hands a DAW what it expects. No re-importing by hand.</p>
+        </div>
+        <div class="cards">
+            <a class="card reveal" href="https://fuk-ai.io/" target="_blank" rel="noopener">
+                <div class="card-icon fuk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8"/><path d="M12 18v4"/><path d="m10 9 5 2-5 2z"/></svg></div>
+                <h3>FUK generations <span class="tag sister">Sister</span></h3>
+                <p>Lists every FUK LTX-2.5 clip with sound, reads its prompt from the sidecar to find the bed, and writes the finished track back beside it.</p>
+                <span class="more fuk">fuk-ai.io &#8599;</span>
+            </a>
+            <div class="card reveal">
+                <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l3-8 4 16 3-8h5"/></svg></div>
+                <h3>Any DAW <span class="tag live">Available</span></h3>
+                <p>Drag library results, generations, renders and stems straight out of the browser. Stems stay on the source timeline, so they drop in at zero.</p>
+            </div>
+            <div class="card reveal">
+                <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v4H4z"/><path d="M4 12h10"/><path d="M4 16h7"/><path d="M4 20h12"/></svg></div>
+                <h3>Your SFX library <span class="tag live">Available</span></h3>
+                <p>UCS from filenames and iXML, bext descriptions and keywords. Built against BOOM's naming. Files are read, never moved or rewritten.</p>
+            </div>
+            <div class="card reveal">
+                <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="4" rx="1"/><rect x="6" y="11" width="12" height="4" rx="1"/><rect x="4" y="17" width="9" height="4" rx="1"/></svg></div>
+                <h3>AAF / EDL <span class="tag next">Next</span></h3>
+                <p>Per-event clips you can keep editing in the DAW. Today's stems are flattened, but stay in sync.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================= 06 Principles -->
+<section class="section" id="principles">
+    <div class="wrap">
+        <div class="section-head reveal">
+            <div class="eyebrow" data-n="06">Principles</div>
+            <h2>Built like FUK, for the ears.</h2>
+        </div>
+        <div class="principles">
+            <div class="principle reveal">
+                <h3>Local first</h3>
+                <p>Your library never leaves your machine. No API keys, uploads, usage limits or telemetry.</p>
+            </div>
+            <div class="principle reveal">
+                <h3>Your library, untouched</h3>
+                <p>Files are read in place and tracked by id. DAMMIT never moves, renames or rewrites a sound.</p>
+            </div>
+            <div class="principle reveal">
+                <h3>Stay on the timeline</h3>
+                <p>Separation, matching, generation and mixing all keep the source's timing to the sample. What comes out lines up with the picture.</p>
+            </div>
+            <div class="principle reveal">
+                <h3>Numbers you can trust</h3>
+                <p>Loudness is checked against the standard's reference tones. Timings and search quality in the docs are measured, not guessed.</p>
+            </div>
+            <div class="principle reveal">
+                <h3>Sisters, not a fork</h3>
+                <p>Same conventions, pinned vendors and models folder as FUK. Separate servers and ports, so both run at once.</p>
+            </div>
+            <div class="principle reveal">
+                <h3>Honest about limits</h3>
+                <p>Demucs separates music, not film audio, and detection is energy-based. The docs say where each one falls short.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ========================================================== 07 Roadmap -->
+<section class="section" id="roadmap">
+    <div class="wrap">
+        <div class="section-head reveal">
+            <div class="eyebrow" data-n="07">Status</div>
+            <h2>Where it's at.</h2>
+            <p>Active development. Each item below is a known gap from the docs.</p>
+        </div>
+
+        <div class="status reveal">
+            <div class="milestones" aria-label="Milestones M1 to M4 done"><span>M1</span><span>M2</span><span>M3</span><span>M4</span></div>
+            <div>
+                <p>Index, generate, match and mix all work end to end. Now it needs real projects.</p>
+                <p>Testers, bug reports and suggestions are very welcome. Open an issue on GitHub.</p>
+            </div>
+        </div>
+
+        <div class="roadmap">
+            <div class="col now reveal">
+                <h3>Now</h3>
+                <ul>
+                    <li>Refining on real projects</li>
+                    <li>Search for "distant X" and sparse categories</li>
+                    <li>Pruning stale index shards</li>
+                </ul>
+            </div>
+            <div class="col next reveal">
+                <h3>Next</h3>
+                <ul>
+                    <li>Dialogue / music / effects separation</li>
+                    <li>AAF / EDL export with per-event clips</li>
+                    <li>Detection for dense, continuous sound</li>
+                </ul>
+            </div>
+            <div class="col later reveal">
+                <h3>Later</h3>
+                <ul>
+                    <li>5.1 and multichannel export</li>
+                    <li>Parallel generate across events</li>
+                    <li>Soundminer metadata</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ========================================================== 08 Install -->
+<section class="section" id="install">
+    <div class="wrap split">
+        <div class="split-copy reveal">
+            <div class="section-head">
+                <div class="eyebrow" data-n="08">Get started</div>
+                <h2>Three commands to your first search.</h2>
+                <p>Setup builds a Python 3.12 environment, installs PyTorch with CUDA, pins DiffSynth-Studio and builds the UI. Then add a library folder, hit <b>Scan</b> and <b>Embed</b>. <a href="https://github.com/CastleGreyscale/dammit#install-and-run" target="_blank" rel="noopener">Full install guide &rarr;</a></p>
+            </div>
+            <dl class="reqs">
+                <div class="req"><dt>GPU</dt><dd>NVIDIA with CUDA<small>24 GB measured for diffusion</small></dd></div>
+                <div class="req"><dt>System</dt><dd>Linux<small>Python 3.12 venv, built by setup</small></dd></div>
+                <div class="req"><dt>Index</dt><dd>~550 MB per 68k files<small>vectors + catalog, on fast local disk</small></dd></div>
+                <div class="req"><dt>Ports</dt><dd>8001 · 3001<small>beside FUK's 8000 · 3000</small></dd></div>
+            </dl>
+        </div>
+
+        <div class="reveal">
+            <div class="terminal">
+                <div class="window-bar">
+                    <div class="window-dots"><i></i><i></i><i></i></div>
+                    <div class="window-title">bash</div>
+                    <button type="button" class="copy" data-copy="cmds">Copy</button>
+                </div>
+<pre id="cmds"><span class="c"># clone</span>
+<span class="p">$ </span><span data-cmd>git clone https://github.com/CastleGreyscale/dammit &amp;&amp; cd dammit</span>
+<span class="c"># environment, PyTorch, DiffSynth, UI</span>
+<span class="p">$ </span><span data-cmd>./setup.sh</span>
+<span class="c"># backend :8001, UI :3001</span>
+<span class="p">$ </span><span data-cmd>./start.sh</span></pre>
+            </div>
+            <p class="fine" style="margin-top:1rem">Already running FUK? Set <code>models_root</code> to FUK's and DAMMIT loads the same DiffSynth weights.</p>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================ Closer -->
+<section class="wrap" aria-label="Follow along">
+    <div class="closer reveal">
+        <h2>Make it sound right, dammit.</h2>
+        <p>Follow along for releases, updates and technical deep-dives.</p>
+        <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/CastleGreyscale/dammit" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                Star on GitHub
+            </a>
+            <a class="btn btn-ghost" href="https://bradwalter.substack.com/" target="_blank" rel="noopener">Substack</a>
+            <a class="btn btn-ghost" href="https://fuk-ai.io/" target="_blank" rel="noopener">Meet FUK &#8599;</a>
+        </div>
+    </div>
+</section>
+
+</main>
+
+<!-- ============================================================ Footer -->
+<footer class="site-footer">
+    <div class="wrap">
+        <div class="foot">
+            <div class="foot-brand">
+                <div class="brandline"><img src="./images/dammit_mark.svg" alt=""><b>DAMMIT</b></div>
+                <p>Diffusion Audio Matching, Mixing &amp; Indexing Toolkit. A local-first sound pipeline for AI video and big SFX libraries.</p>
+            </div>
+            <div>
+                <h4>Product</h4>
+                <ul>
+                    <li><a href="#index">Index &amp; search</a></li>
+                    <li><a href="#match">Matching</a></li>
+                    <li><a href="#mix">Mix &amp; deliver</a></li>
+                    <li><a href="#engines">Engines</a></li>
+                    <li><a href="#roadmap">Roadmap</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Docs</h4>
+                <ul>
+                    <li><a href="https://github.com/CastleGreyscale/dammit#readme" target="_blank" rel="noopener">README</a></li>
+                    <li><a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/INDEXING.md" target="_blank" rel="noopener">Indexing</a></li>
+                    <li><a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/MATCHING.md" target="_blank" rel="noopener">Matching</a></li>
+                    <li><a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/GENERATE.md" target="_blank" rel="noopener">Generate</a></li>
+                    <li><a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/MIXING.md" target="_blank" rel="noopener">Mixing</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Sisters</h4>
+                <ul>
+                    <li><a class="sis" href="https://fuk-ai.io/" target="_blank" rel="noopener">FUK</a></li>
+                    <li><a href="https://github.com/CastleGreyscale/FUK" target="_blank" rel="noopener">FUK on GitHub</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Community</h4>
+                <ul>
+                    <li><a href="https://github.com/CastleGreyscale/dammit" target="_blank" rel="noopener">GitHub</a></li>
+                    <li><a href="https://github.com/CastleGreyscale/dammit/issues" target="_blank" rel="noopener">Issues</a></li>
+                    <li><a href="https://bradwalter.substack.com/" target="_blank" rel="noopener">Substack</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="foot-base">
+            <span>&copy; 2026 DAMMIT - Diffusion Audio Matching, Mixing &amp; Indexing Toolkit. Open source under the Apache 2.0 License.</span>
+            <span>Make it sound right, dammit.</span>
+        </div>
+    </div>
+</footer>
+
+<script src="./js/landing.js" defer></script>
+</body>
+</html>
