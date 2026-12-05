@@ -6,7 +6,7 @@ import { filePlaylists, getFile } from '../utils/libraryApi';
 import { formatBytes, formatChannels, formatDuration, formatSr, formatTime } from '../utils/helpers';
 import { player, useAudition } from '../hooks/useAudition';
 import Waveform from './Waveform';
-import { BookmarkPlus, Heart, HeartFilled, Play, Pause, Similar, Sparkles } from './Icons';
+import { BookmarkPlus, Download, Heart, HeartFilled, Play, Pause, Similar, Sparkles } from './Icons';
 
 function Field({ k, v }) {
   if (v == null || v === '') return null;
@@ -15,7 +15,7 @@ function Field({ k, v }) {
 
 export default function FileDetail({
   file, onSimilar, semanticReady, onSendToGenerate,
-  playlists = [], likedId, onToggleLike, onOpenSave, onViewPlaylist,
+  playlists = [], likedId, onToggleLike, onOpenSave, onViewPlaylist, onExport,
 }) {
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState(null);
@@ -84,6 +84,11 @@ export default function FileDetail({
           <button className="dm-btn dm-detail-save-btn" onClick={(e) => onOpenSave(file, e.currentTarget)} title="Save in a playlist (S)">
             <BookmarkPlus size={14} /> Save in…
           </button>
+          {onExport && (
+            <button className="dm-btn" onClick={() => onExport(file)} title="Copy this file to a folder (E)">
+              <Download size={14} /> Export…
+            </button>
+          )}
         </div>
       )}
       {savedIn.some((id) => id !== likedId) && (

@@ -35,6 +35,9 @@ export const BookmarkPlus = make(<><path d="M6 3h12v18l-6-4-6 4z" /><path d="M12
 export const Check = make(<path d="M5 12l5 5 9-10" />);
 export const Pencil = make(<><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13 7 4 4" /></>);
 export const Repeat = make(<><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></>);
+export const Download = make(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 21h16" /></>);
+export const ArrowUp = make(<><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>);
+export const Home = make(<><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /></>);
 export const Cpu = make(<><rect x="5" y="5" width="14" height="14" rx="2" /><rect x="9" y="9" width="6" height="6" /><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" /></>);
 
 export function DammitMark({ size = 22 }) {

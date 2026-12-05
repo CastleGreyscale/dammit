@@ -92,3 +92,10 @@ export const removeFromPlaylist = (id, fileIds) =>
 export const movePlaylistItem = (id, fileId, beforeId) =>
   post(`/library/playlists/${id}/move`, { file_id: fileId, before_id: beforeId });
 export const filePlaylists = (fileId) => apiFetch(`/library/file/${fileId}/playlists`);
+
+// ---------------------------------------------------------------- export
+// Copies the original files on the server; the destination is a server path.
+export const browseDirs = (path = '', hidden = false) =>
+  apiFetch(`/fs/dirs?path=${encodeURIComponent(path)}${hidden ? '&hidden=true' : ''}`);
+export const startExport = ({ fileIds = [], playlistId = null, dest, subfolder, layout, conflict }) =>
+  post('/library/export', { file_ids: fileIds, playlist_id: playlistId, dest, subfolder, layout, conflict });

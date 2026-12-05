@@ -5,6 +5,7 @@ routes come from ``setup_<feature>_routes`` modules:
 
     library_endpoints.py   roots, scan/embed jobs, search, audition, peaks
     playlist_endpoints.py  Liked + playlists (saved sounds)
+    export_endpoints.py    copy library files / playlists out to a folder
     (M2) generate_endpoints.py, (M3) match_endpoints.py, (M4) mix_endpoints.py
 """
 
@@ -37,6 +38,7 @@ from dammit.core.match.service import MatchService
 from dammit.core.mix.service import MixService
 from dammit.paths import CONFIG_DIR, UI_DIR
 from dammit.ui.dammit_logger import log
+from dammit.ui.export_endpoints import setup_export_routes
 from dammit.ui.generate_endpoints import setup_generate_routes
 from dammit.ui.jobs import JobManager, install_output_capture
 from dammit.ui.library_endpoints import LibraryState, setup_library_routes
@@ -176,6 +178,7 @@ async def demo_job(seconds: float = 5.0):
 
 setup_library_routes(app, state=library, jobs=jobs, log=log)
 setup_playlist_routes(app, playlists=library.playlists)
+setup_export_routes(app, state=library, playlists=library.playlists, jobs=jobs, log=log)
 setup_generate_routes(app, service=generator, jobs=jobs, log=log)
 setup_match_routes(app, service=matcher, jobs=jobs, log=log)
 setup_mix_routes(app, service=mixer, jobs=jobs, log=log)

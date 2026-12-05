@@ -2,7 +2,7 @@
  * DAMMIT — Diffusion Audio Matching, Mixing & Indexing Toolkit
  *
  * One tab rendered at a time (FUK pattern). The app owns the long-running
- * jobs: the index job (scan / embed) and the generation job. So the footer
+ * jobs: the index job (scan / embed), the generation job, and library exports. So the footer
  * can show them from any tab, and reattaches to either when the page reloads.
  * It also carries "Send to Generate" from the Library to the Generate tab.
  */
@@ -18,6 +18,7 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import * as lib from './utils/libraryApi';
 import * as gen from './utils/generateApi';
 import * as match from './utils/matchApi';
+import { listJobs } from './utils/api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useLocalStorage('dammit_active_tab', 'library');
@@ -38,6 +39,7 @@ export default function App() {
   const genJob = useJob();
   const matchJob = useJob();
   const mixJob = useJob();
+  const exportJob = useJob();
   const [pendingInput, setPendingInput] = useState(null);
 
   // Initial load; reattach to jobs left running by a previous page.
@@ -50,6 +52,10 @@ export default function App() {
     match.getSources().then((m) => {
       const running = Object.values(m.running || {});
       if (running.length) matchJob.attach(running[0]);
+    }).catch(() => {});
+    listJobs('export').then((js) => {
+      const live = js.find((j) => j.status === 'running' || j.status === 'queued');
+      if (live) exportJob.attach(live.id);
     }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,13 +86,21 @@ export default function App() {
     }
   }, [mixJob]);
 
+  // Throws on a refused request (bad folder, export already running) so the
+  // export dialog can show the reason and stay open.
+  const startExport = useCallback(async (req) => {
+    const r = await lib.startExport(req);
+    exportJob.attach(r.job_id);
+    return r;
+  }, [exportJob]);
+
   const sendToGenerate = useCallback((file) => {
     setPendingInput({ kind: 'library', id: file.id, name: file.filename, duration: file.duration });
     setActiveTab('generate');
   }, [setActiveTab]);
 
   // The footer follows whichever job is running, else whichever finished last.
-  const all = [genJob, matchJob, mixJob, indexJob];
+  const all = [genJob, matchJob, mixJob, exportJob, indexJob];
   const footer = all.find((j) => j.running)
     || all.reduce((a, b) => ((b.job?.updated_at || 0) > (a.job?.updated_at || 0) ? b : a));
 
@@ -123,6 +137,8 @@ export default function App() {
             indexJob={indexJob.job}
             startIndexJob={startIndexJob}
             onSendToGenerate={sendToGenerate}
+            exportJob={exportJob.job}
+            startExport={startExport}
           />
         ) : activeTab === 'match' ? (
           <MatchTab matchJob={matchJob} startJob={startMatchJob} onError={setServerError} />

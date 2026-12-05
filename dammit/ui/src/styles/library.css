@@ -198,3 +198,36 @@
   animation: dm-toast-in var(--transition-base) ease-out; z-index: var(--z-overlay);
 }
 @keyframes dm-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+/* ------------------------------------------------------------------ multi-select + export */
+.dm-result--picked { background: var(--color-accent-dim); }
+.dm-result--picked .dm-result-name { color: var(--color-primary-300); }
+.dm-selbar {
+  display: flex; align-items: center; gap: var(--spacing-sm); margin: 0 var(--spacing-md) var(--spacing-sm);
+  padding: 4px 4px 4px var(--spacing-md); border-radius: var(--radius-md);
+  background: var(--color-surface-2); border: 1px solid var(--color-primary-700); font-size: var(--font-size-sm);
+}
+.dm-selbar b { color: var(--color-accent); }
+
+.dm-modal.dm-export { width: min(620px, 100%); height: min(640px, 100%); }
+.dm-modal.dm-export h3 { text-transform: none; }
+.dm-export-places { display: flex; flex-wrap: wrap; gap: 4px; }
+.dm-export-places .dm-chip { font-family: var(--font-sans); max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.dm-export-path .dm-input { flex: 1; }
+.dm-export-dirs {
+  flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column;
+  background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 4px;
+}
+.dm-export-dir {
+  display: flex; align-items: center; gap: 8px; padding: 4px 8px; text-align: left; flex: none;
+  background: none; border: 0; border-radius: var(--radius-sm); color: var(--color-text-secondary); cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+.dm-export-dir span { color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-export-dir:hover { background: var(--color-surface-hover); }
+.dm-export-note { padding: 4px 8px; }
+.dm-export-opts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-sm) var(--spacing-md); }
+.dm-export-opts .dm-field:last-child { grid-column: 1 / -1; }
+.dm-export-opts .dm-segmented { align-self: flex-start; }
+.dm-export-foot { display: flex; align-items: center; gap: var(--spacing-sm); }
+.dm-export-final { flex: 1; min-width: 0; color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

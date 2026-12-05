@@ -6,7 +6,11 @@
  * which is where audition starts and where the amber marker sits.
  *
  * Keys (when not typing): ↑/↓ select, Space play/pause, Enter play from match,
- * L like, S save in…, Delete remove from the playlist being viewed.
+ * L like, S save in…, E export, Delete remove from the playlist being viewed.
+ * Ctrl/⌘-click toggles a row into a multi-selection, Shift-click (or Shift+↑/↓)
+ * extends it, Ctrl/⌘+A takes every result, Esc clears it. Export copies the
+ * multi-selection (else the selected sound) to a folder; a playlist's header
+ * exports the whole playlist.
  * Drop an audio file on the results to search by example. Drag a result out
  * to a DAW or the desktop (Chromium browsers) to use the original file, onto a
  * sidebar playlist to save it, or within a playlist view to reorder.
@@ -28,8 +32,9 @@ import VirtualList from '../components/VirtualList';
 import Waveform from '../components/Waveform';
 import PlaylistsCard from '../components/PlaylistsCard';
 import SaveMenu from '../components/SaveMenu';
+import ExportDialog from '../components/ExportDialog';
 import {
-  Play, Pause, Search, X, Upload, Offline, Similar, Heart, HeartFilled, BookmarkPlus, ListMusic, Repeat,
+  Play, Pause, Search, X, Upload, Offline, Similar, Heart, HeartFilled, BookmarkPlus, ListMusic, Repeat, Download,
 } from '../components/Icons';
 
 const ROW_H = 58;
@@ -47,7 +52,9 @@ const DEFAULT_SETTINGS = {
 
 const available = (f) => f && f.status === 'ok' && f.root_online;
 
-export default function LibraryTab({ status, refreshStatus, indexJob, startIndexJob, onSendToGenerate }) {
+export default function LibraryTab({
+  status, refreshStatus, indexJob, startIndexJob, onSendToGenerate, exportJob, startExport,
+}) {
   const [settings, setSettings] = useLocalStorage('dammit_library_settings', DEFAULT_SETTINGS);
   const [text, setText] = useState('');
   const [category, setCategory] = useState(null);       // {kind, value, label}
@@ -65,6 +72,9 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
   const [saveMenu, setSaveMenu] = useState(null);      // {file, anchor: DOMRect}
   const [dropAt, setDropAt] = useState(null);          // {i, after} while reordering
   const [toast, setToast] = useState(null);
+  const [picked, setPicked] = useState(() => new Set());  // multi-selection (file ids)
+  const [exportTarget, setExportTarget] = useState(null); // what ExportDialog will copy
+  const anchor = useRef(-1);                              // where Shift-extend starts
   const dragId = useRef(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -107,6 +117,7 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
       setResults(res.results || []);
       setMeta({ mode: res.mode, notes: res.notes || [], suggestions: res.suggestions || [] });
       setSel(res.results?.length ? 0 : -1);
+      anchor.current = res.results?.length ? 0 : -1;
       listRef.current?.scrollToTop();
     } catch (e) {
       if (seq === reqSeq.current) setError(e.message);
@@ -262,6 +273,77 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
   // ------------------------------------------------------------------ selection / audition
   const selected = sel >= 0 ? results[sel] : null;
 
+  // The multi-selection follows the results: ids that left them (a new search,
+  // removed from the playlist being viewed) drop out.
+  useEffect(() => {
+    setPicked((p) => {
+      if (!p.size) return p;
+      const ids = new Set(results.map((r) => r.id));
+      const next = new Set([...p].filter((id) => ids.has(id)));
+      return next.size === p.size ? p : next;
+    });
+  }, [results]);
+
+  const range = (a, b) => results.slice(Math.min(a, b), Math.max(a, b) + 1).map((r) => r.id);
+
+  const onRowClick = (e, i) => {
+    const f = results[i];
+    if (e.shiftKey) {
+      const from = anchor.current >= 0 ? anchor.current : Math.max(sel, 0);
+      const ids = range(from, i);
+      setPicked((p) => new Set(e.ctrlKey || e.metaKey ? [...p, ...ids] : ids));
+      setSel(i);
+    } else if (e.ctrlKey || e.metaKey) {
+      setPicked((p) => {
+        // Starting a multi-selection keeps the row that was already selected.
+        const next = new Set(p.size || sel < 0 || sel === i ? p : [results[sel].id]);
+        if (next.has(f.id)) next.delete(f.id); else next.add(f.id);
+        return next;
+      });
+      anchor.current = i;
+      setSel(i);
+    } else {
+      if (picked.size) setPicked(new Set());
+      anchor.current = i;
+      select(i);
+    }
+  };
+
+  // ------------------------------------------------------------------ export
+  const pickedFiles = picked.size ? results.filter((r) => picked.has(r.id)) : [];
+  const exportFiles = useCallback((files) => {
+    if (!files.length) return;
+    setExportTarget({
+      fileIds: files.map((f) => f.id),
+      count: files.length,
+      label: files.length === 1 ? `“${displayName(files[0])}”` : `${files.length.toLocaleString()} sounds`,
+      subfolder: '',
+    });
+  }, []);
+  const exportPlaylist = (p) => setExportTarget({
+    playlistId: p.id,
+    count: p.n,
+    label: `“${p.name}” — ${p.n.toLocaleString()} sound${p.n === 1 ? '' : 's'}`,
+    subfolder: p.name,
+  });
+  const exportCurrent = () => exportFiles(pickedFiles.length ? pickedFiles : selected ? [selected] : []);
+
+  // Report the export when it finishes (one that was already done at mount isn't news).
+  const exportSeen = useRef(exportJob?.status === 'complete' || exportJob?.status === 'failed' ? exportJob.id : null);
+  useEffect(() => {
+    if (!exportJob || exportSeen.current === exportJob.id) return;
+    if (exportJob.status === 'complete') {
+      exportSeen.current = exportJob.id;
+      const o = exportJob.outputs || {};
+      const extra = [o.skipped && `${o.skipped} skipped`, o.missing && `${o.missing} missing`,
+        o.failed && `${o.failed} failed`].filter(Boolean).join(', ');
+      setToast(`Exported ${o.copied ?? 0} to ${o.dest}${extra ? ` (${extra})` : ''}`);
+    } else if (exportJob.status === 'failed') {
+      exportSeen.current = exportJob.id;
+      setError(`Export failed: ${exportJob.error}`);
+    }
+  }, [exportJob?.status, exportJob?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const select = useCallback((i, { play } = {}) => {
     if (i < 0 || i >= results.length) return;
     setSel(i);
@@ -286,18 +368,29 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
   };
   useEffect(() => {
     const onKey = (e) => {
-      if (saveMenu) return;   // the menu owns the keyboard while open
+      if (saveMenu || exportTarget) return;   // an open menu/dialog owns the keyboard
       const tag = e.target?.tagName;
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       const plain = !typing && !e.ctrlKey && !e.metaKey && !e.altKey;
-      if (e.key === 'ArrowDown' && (!typing || e.target === inputRef.current)) {
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.shiftKey && !typing && results.length) {
+        e.preventDefault();
+        const next = Math.max(0, Math.min(results.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)));
+        if (anchor.current < 0) anchor.current = Math.max(sel, 0);
+        setPicked(new Set(range(anchor.current, next)));
+        setSel(next);
+        listRef.current?.scrollToIndex(next);
+      } else if (e.key === 'ArrowDown' && (!typing || e.target === inputRef.current)) {
         e.preventDefault();
         if (e.target === inputRef.current) inputRef.current.blur();
+        anchor.current = Math.min(results.length - 1, sel + 1);
         select(Math.min(results.length - 1, sel + 1));
       } else if (e.key === 'ArrowUp' && !typing) {
         e.preventDefault();
         if (sel <= 0) inputRef.current?.focus();
-        else select(sel - 1);
+        else { anchor.current = sel - 1; select(sel - 1); }
+      } else if ((e.key === 'a' || e.key === 'A') && (e.ctrlKey || e.metaKey) && !typing && results.length) {
+        e.preventDefault();
+        setPicked(new Set(results.map((r) => r.id)));
       } else if (e.key === ' ' && !typing && selected) {
         e.preventDefault();
         player.toggle(selected.id, selected.match_t || 0);
@@ -307,7 +400,8 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
         e.preventDefault();
         inputRef.current?.focus();
       } else if (e.key === 'Escape' && !typing) {
-        player.stop();
+        if (picked.size) setPicked(new Set());
+        else player.stop();
       } else if (plain && (e.key === 'l' || e.key === 'L') && selected) {
         e.preventDefault();
         toggleLike(selected);
@@ -315,6 +409,9 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
         e.preventDefault();
         openSave(selected, document.querySelector('.dm-result--sel .dm-result-save')
           || document.querySelector('.dm-detail-save-btn'));
+      } else if (plain && (e.key === 'e' || e.key === 'E') && (selected || picked.size)) {
+        e.preventDefault();
+        exportCurrent();
       } else if (plain && (e.key === 'Delete' || e.key === 'Backspace') && selected && view) {
         e.preventDefault();
         removeFromView(selected);
@@ -322,7 +419,7 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [results.length, sel, selected, select, saveMenu, toggleLike, removeFromView, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [results, sel, selected, select, saveMenu, exportTarget, picked, toggleLike, removeFromView, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ------------------------------------------------------------------ actions
   const onSimilar = (file) => setQuery({ kind: 'similar', file });
@@ -358,9 +455,10 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
     return (
       <div
         key={f.id}
-        className={`dm-result ${isSel ? 'dm-result--sel' : ''} ${f.root_online && !missing ? '' : 'dm-result--offline'} ${drop}`}
+        className={`dm-result ${isSel ? 'dm-result--sel' : ''} ${picked.has(f.id) ? 'dm-result--picked' : ''} ${f.root_online && !missing ? '' : 'dm-result--offline'} ${drop}`}
         style={{ height: ROW_H }}
-        onClick={() => select(i)}
+        onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); /* no text selection */ }}
+        onClick={(e) => onRowClick(e, i)}
         onDoubleClick={() => player.play(f.id, f.match_t || 0)}
         draggable
         onDragStart={(e) => onDragStartRow(e, f)}
@@ -469,6 +567,10 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
             <button className="dm-btn dm-btn-primary dm-pl-play" onClick={playAll} disabled={!results.some(available)}>
               <Play size={14} /> Play
             </button>
+            <button className="dm-btn" onClick={() => exportPlaylist(view)} disabled={!view.n}
+                    title="Copy every sound in this playlist to a folder">
+              <Download size={14} /> Export
+            </button>
             <button className={`dm-btn dm-btn-icon ${settings.continuous ? 'dm-btn-toggled' : 'dm-btn-ghost'}`}
                     title={settings.continuous ? 'Play through: on' : 'Play through: off'}
                     onClick={() => set({ continuous: !settings.continuous })}>
@@ -559,6 +661,28 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
           </div>
         )}
 
+        {picked.size > 0 && (
+          <div className="dm-selbar">
+            <b>{picked.size.toLocaleString()}</b> selected
+            <span className="dm-muted dm-small">
+              {formatDuration(pickedFiles.reduce((t, f) => t + (f.duration || 0), 0))}
+            </span>
+            <span className="dm-spacer" />
+            {picked.size < results.length && (
+              <button className="dm-btn dm-btn-xs dm-btn-ghost" onClick={() => setPicked(new Set(results.map((r) => r.id)))}
+                      title="Select every result (Ctrl+A)">
+                Select all {results.length.toLocaleString()}
+              </button>
+            )}
+            <button className="dm-btn dm-btn-xs dm-btn-primary" onClick={exportCurrent} title="Copy the selected sounds to a folder (E)">
+              <Download size={12} /> Export…
+            </button>
+            <button className="dm-btn dm-btn-icon dm-btn-ghost" title="Clear selection (Esc)" onClick={() => setPicked(new Set())}>
+              <X size={12} />
+            </button>
+          </div>
+        )}
+
         {results.length === 0 && !loading ? (
           <div className="dm-empty">
             {view && ordered ? (
@@ -598,6 +722,7 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
         onToggleLike={toggleLike}
         onOpenSave={openSave}
         onViewPlaylist={viewPlaylist}
+        onExport={startExport ? (f) => exportFiles([f]) : null}
       />
       {saveMenu && (
         <SaveMenu
@@ -609,6 +734,9 @@ export default function LibraryTab({ status, refreshStatus, indexJob, startIndex
           onClose={() => setSaveMenu(null)}
           onError={setError}
         />
+      )}
+      {exportTarget && (
+        <ExportDialog target={exportTarget} onStart={startExport} onClose={() => setExportTarget(null)} />
       )}
     </div>
   );

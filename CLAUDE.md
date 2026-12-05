@@ -6,7 +6,7 @@ do what FUK does.
 
 ## Layout
 - `dammit/core/` — no web code. `index/` (catalog, scanner, metadata, ucs,
-  fields, embedder, embed_job, vectors, search, playlists), `engines/` (M2: registry,
+  fields, embedder, embed_job, vectors, search, playlists, export), `engines/` (M2: registry,
   diffsynth_backend, runner_base, `<family>.py` runners, generations store,
   inputs, service), `match/` (M3: media, separate, events, matcher, render,
   session, describe, service), `mix/` (M4: loudness, mixer, mux, service), `audio_io.py`,
@@ -71,6 +71,11 @@ do what FUK does.
 - Playlists (Liked is the `kind='liked'` playlist) store catalog file ids, never
   paths, so they follow moves; missing files stay listed. Search within one is
   just `filters.playlist_id`.
+- Export (`index/export.py`, `export_endpoints.py`) copies originals byte-for-byte
+  by catalog id. The destination folder is the one client path accepted, and
+  only to write copies into (`/api/fs/dirs` lists folder names, never files).
+  Copies go via `.<name>.dammit-part` + rename, so nothing half-written looks
+  finished; two sources with one name in a single run never overwrite each other.
 
 ## Generate invariants (M2)
 - LTX audio output leads its input by 1054 samples (22 ms @ 48 kHz) and is
