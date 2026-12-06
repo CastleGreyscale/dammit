@@ -25,4 +25,8 @@ def test_base_css_is_the_shared_copy():
     import cuss
 
     shared = Path(cuss.__file__).parent / "ui" / "base.css"
-    assert (STYLES / "cuss" / "base.css").read_bytes() == shared.read_bytes()
+    # Line endings aside: a Windows checkout may convert either copy to CRLF.
+    def norm(f):
+        return f.read_bytes().replace(b"\r\n", b"\n")
+
+    assert norm(STYLES / "cuss" / "base.css") == norm(shared)
