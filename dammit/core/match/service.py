@@ -24,7 +24,7 @@ from dammit.core.engines.inputs import InputAudio, resolve_path
 from dammit.core.match.describe import DescribeError, Describer, video_for
 from dammit.core.match.events import detect_events
 from dammit.core.match.matcher import EventMatcher
-from dammit.core.match.media import DEFAULT_SOURCE_ROOTS, SR, list_sources, load_media
+from dammit.core.match.media import SR, default_source_roots, list_sources, load_media
 from dammit.core.match.render import _fade, render_bed, render_swaps
 from dammit.core.match.separate import Separator
 from dammit.core.match.session import SessionStore, resolve_matches_dir
@@ -52,7 +52,7 @@ class MatchService:
 
     # ------------------------------------------------------------------ sources
     def list_sources(self) -> list[dict[str, Any]]:
-        roots = self.mcfg.get("source_roots") or DEFAULT_SOURCE_ROOTS
+        roots = self.mcfg.get("source_roots") or default_source_roots()
         items = list_sources(roots)
         self._sources = {s["id"]: s["path"] for s in items}
         return [{k: v for k, v in s.items() if k != "path"} for s in items]

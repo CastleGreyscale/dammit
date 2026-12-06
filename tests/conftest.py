@@ -5,8 +5,18 @@ No GPU and no network: tests that need embeddings use ``FakeEmbedder``.
 
 from __future__ import annotations
 
+import os
 import struct
+import tempfile
 from pathlib import Path
+
+# Before anything imports dammit: dammit.paths resolves its folders at import.
+# Every root goes to a throwaway dir, so no test reads the live config or index
+# (a dev checkout's dammit/config is the real dammitData) or writes cuss.toml.
+_ISO = Path(tempfile.mkdtemp(prefix="dammit-tests-"))
+for _var, _sub in (("CUSS_CONFIG_DIR", "cuss-config"), ("CUSS_DATA_DIR", "cuss-data"),
+                   ("DAMMIT_CONFIG_DIR", "config"), ("DAMMIT_DATA_DIR", "data")):
+    os.environ[_var] = str(_ISO / _sub)
 
 import numpy as np
 import pytest

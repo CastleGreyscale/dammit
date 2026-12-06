@@ -1,0 +1,83 @@
+{
+  "_comment": "DAMMIT defaults, written by `dammit setup` from dammit/config_templates/. Edit freely: `dammit config update` merges new versions in and keeps your changes. Keys starting with _ are comments.",
+
+  "models_root": "",
+  "_models_root_comment": "Shared model store. Point at FUK's models_root to share DiffSynth weights; CLAP downloads into <models_root>/laion/<name>.",
+
+  "library_roots": [],
+  "_library_roots_comment": "List of {\"path\": \"/mnt/sfx/BOOM\", \"label\": \"BOOM\"}. Also editable from the Library tab. A root whose path is missing is marked offline; its rows are kept.",
+
+  "index_dir": "",
+  "_index_dir_comment": "Catalog DB, embedding shards and waveform caches. Empty = dammit/ui/data/index. Put it on fast local storage.",
+
+  "index": {
+    "extensions": [".wav", ".wave", ".bwf", ".aif", ".aiff", ".aifc", ".flac", ".mp3", ".ogg"],
+    "skip_hidden": true,
+    "scan_workers": 8,
+    "quick_hash_bytes": 65536
+  },
+
+  "embed": {
+    "model_id": "laion/larger_clap_general",
+    "window_s": 10.0,
+    "hop_s": 5.0,
+    "max_windows": 12,
+    "_max_windows_comment": "Files longer than (max_windows-1)*hop+window get max_windows windows spread evenly across them.",
+    "batch_windows": 64,
+    "decode_workers": 6,
+    "shard_files": 500,
+    "device": "auto",
+    "dtype": "fp16"
+  },
+
+  "search": {
+    "default_limit": 200,
+    "rrf_k": 60,
+    "text_template": "This is a sound of {}",
+    "text_length_penalty": 0.03
+  },
+
+  "match": {
+    "source_roots": [],
+    "_source_roots_comment": "Folders scanned for AV generations to match: generated.wav sidecars (preferred) and videos. Silent videos are offered for their bed alone. FUK's metadata.json prompt is read when present. Empty = FUK's cache, found through the shared cuss.toml wherever FUK is installed.",
+    "sessions_dir": "",
+    "max_seconds": 300,
+    "candidates": 8,
+    "tail_s": 1.5,
+    "generate_model": "ltx25_audio",
+    "generate_strength": 0.45,
+    "silent_bed_lufs": -30.0,
+    "_silent_bed_lufs_comment": "A silent source has no floor to level a swapped bed against, so the bed is levelled to this integrated loudness instead."
+  },
+
+  "describe": {
+    "_comment": "Spot a shot's bed from its picture with a vision-language model on an external Ollama server (the same one FUK uses). keep_alive=0: the model leaves VRAM after each answer.",
+    "enabled": true,
+    "auto": true,
+    "_auto_comment": "Describe on analyse when the source is silent or has no FUK prompt. The Match tab can always describe on demand.",
+    "ollama_host": "http://localhost:11434",
+    "_ollama_host_comment": "The OLLAMA_HOST environment variable wins, as in FUK.",
+    "model": "qwen3-vl:8b",
+    "frames": 6,
+    "max_size": 512,
+    "timeout_s": 120,
+    "max_tokens": 4096,
+    "_max_tokens_comment": "Hard cap on reasoning + reply. qwen3-vl always thinks first (~1,600 tokens on a real shot); on a featureless picture the thinking can otherwise run until the timeout."
+  },
+
+  "generate": {
+    "outputs_dir": "",
+    "_outputs_dir_comment": "Where generations are written (one folder each: audio.wav + metadata.json). Empty = dammit/ui/data/generations.",
+    "vram": {
+      "preset": "low",
+      "_preset_comment": "none | low (CPU offload, bf16) | fp8 (CPU offload, fp8 denoiser weights) | disk. LTX-2.5's DiT is 42 GB, so 'none' does not fit a 24 GB card.",
+      "buffer_gb": 6,
+      "pipeline_cache_slots": 1
+    }
+  },
+
+  "ui": {
+    "_comment": "UI defaults for every browser. prompt_font_px (11-22) is the prompt text size; moving the Generate tab's size slider keeps a size in that browser, and double-clicking it goes back to this.",
+    "prompt_font_px": 14
+  }
+}

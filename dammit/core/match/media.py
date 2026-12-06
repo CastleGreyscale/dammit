@@ -4,8 +4,9 @@ Video goes through PyAV (already a dependency for DiffSynth's LTX-2 module),
 so an mp4 straight out of FUK, or anywhere else, works without ffmpeg on PATH.
 Everything is returned as float32 [channels, samples] at ``SR``.
 
-Sources. ``match.source_roots`` lists folders to offer as AV generations. It
-defaults to FUK's cache, where every LTX-2.5 / MiniMax-H3 run leaves a
+Sources. ``match.source_roots`` lists folders to offer as AV generations. Left
+empty it is FUK's cache (found through cuss.toml, wherever FUK is installed:
+``dammit.paths.fuk_cache_dir``), where every LTX-2.5 / MiniMax-H3 run leaves a
 ``generated.wav`` sidecar: the model's float32 audio before the lossy mp4 mux.
 A sidecar is preferred over its mp4. Sources are referenced by a hash of their
 path, never by the path itself.
@@ -29,7 +30,13 @@ import numpy as np
 SR = 48000
 AUDIO_EXTS = {".wav", ".wave", ".bwf", ".aif", ".aiff", ".flac", ".mp3", ".ogg"}
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
-DEFAULT_SOURCE_ROOTS = ["/home/brad/ai/fuk/fuk/cache"]
+
+
+def default_source_roots() -> list[str]:
+    """FUK's project-less cache, wherever this machine's FUK keeps it."""
+    from dammit.paths import fuk_cache_dir
+
+    return [str(fuk_cache_dir())]
 
 
 def source_id(path: Path | str) -> str:
