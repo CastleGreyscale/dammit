@@ -252,6 +252,11 @@ cat > dammit/config/defaults.json.template << 'EOL'
       "buffer_gb": 6,
       "pipeline_cache_slots": 1
     }
+  },
+
+  "ui": {
+    "_comment": "UI defaults for every browser. prompt_font_px (11-22) is the prompt text size; moving the Generate tab's size slider keeps a size in that browser, and double-clicking it goes back to this.",
+    "prompt_font_px": 14
   }
 }
 EOL

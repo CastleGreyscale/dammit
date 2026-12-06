@@ -11,19 +11,28 @@
 /* Footer: brand | tabs | job + system (FUK layout) */
 .dm-footer {
   height: var(--footer-h); flex: none;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  /* Equal side columns keep the tabs at the exact centre of the window,
+     whatever the job readout on the right holds (minmax(0, …) so long text
+     shrinks instead of widening its column). */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
   gap: var(--spacing-lg); padding: 0 var(--spacing-lg);
-  background: var(--color-surface); border-top: 1px solid var(--color-border);
+  background: var(--color-background); border-top: 1px solid var(--color-border);
 }
 .dm-footer-brand { display: flex; align-items: center; gap: var(--spacing-sm); font-weight: 700; letter-spacing: 0.08em; color: var(--color-accent); }
 .dm-footer-brand span { color: var(--color-text); }
-.dm-footer-tabs { display: flex; gap: 2px; background: var(--color-background); padding: 3px; border-radius: var(--radius-md); }
-.dm-tab {
-  background: none; border: 0; padding: 6px 16px; border-radius: var(--radius-sm);
-  color: var(--color-text-secondary); cursor: pointer; font-weight: 500;
+/* Tabs: rectangles in one strip; the active one is a lighter cell with an
+   accent underline. */
+.dm-footer-tabs {
+  display: flex; gap: 0; padding: 0; overflow: hidden;
+  background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-sm);
 }
-.dm-tab:hover { color: var(--color-text); }
-.dm-tab--active { background: var(--color-surface-hover); color: var(--color-text); }
+.dm-tab {
+  background: none; border: 0; border-right: 1px solid var(--color-border); padding: var(--spacing-xs) var(--spacing-md); border-radius: 0;
+  color: var(--color-text-secondary); cursor: pointer; font-weight: 500; white-space: nowrap;
+}
+.dm-tab:last-child { border-right: 0; }
+.dm-tab:hover:not(.dm-tab--active) { background: #2e2e2e; color: var(--color-text); }
+.dm-tab--active { background: var(--color-surface-hover); color: var(--color-text); box-shadow: inset 0 -2px 0 var(--color-primary-500); }
 .dm-footer-job { display: flex; align-items: center; gap: var(--spacing-sm); justify-content: flex-end; min-width: 0; }
 .dm-footer-job-text { display: flex; align-items: center; gap: var(--spacing-sm); min-width: 0; font-size: var(--font-size-sm); }
 .dm-footer-phase { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
@@ -31,4 +40,4 @@
 
 .dm-placeholder { margin: auto; max-width: 560px; padding: var(--spacing-xl); }
 .dm-placeholder h2 { display: flex; align-items: center; gap: var(--spacing-sm); }
-.dm-placeholder li { margin: 6px 0; color: var(--color-text-secondary); }
+.dm-placeholder li { margin: var(--spacing-xs-sm) 0; color: var(--color-text-secondary); }
