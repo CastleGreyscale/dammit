@@ -14,26 +14,38 @@ do what FUK does.
 - `dammit/ui/` — FastAPI server **and** the React app (same as FUK).
   `dammit_web_server.py` (core routes), `jobs.py` (job records/SSE/capture),
   `*_endpoints.py` feature routes, `src/` React.
-- `dammit/config` → `/home/brad/ai/dammitData/configs`, `dammit/ui/data` →
-  `/home/brad/ai/dammitData/data` (separate private git repo, like fukData).
-  `*.json.template` are written by `setup.sh` on every run; live configs are
-  gitignored and never overwritten.
-- `dammit/vendor/` — pinned upstream trees, gitignored except `patches/` and
-  `Versions.md`. DiffSynth-Studio is pinned to the **same SHA as FUK**
-  (`acf2ad2`, 2.1.9) with FUK's patches; bump both projects together.
+- `dammit/cli/` — the `dammit` command (setup, run, dev, doctor, models,
+  config, update, vendor), FUK's shape. `vendor.py` is stdlib-only (it fetches
+  cuss, so it runs before cuss exists; a test enforces it).
+- `dammit/paths.py` — every folder, resolved through cuss (env > cuss.toml >
+  legacy in-repo > platform default). On a dev machine `dammit/config` →
+  `/home/brad/ai/dammitData/configs` and `dammit/ui/data` →
+  `/home/brad/ai/dammitData/data` (private repo, like fukData) win as legacy.
+- `dammit/config_templates/` — shipped `defaults.json` / `models.json`.
+  `dammit setup` creates live configs from them; `dammit config update` merges
+  a new version in three-way (cuss/configmerge.py). Live configs are never
+  overwritten wholesale.
+- `install/` — `install.sh`, `install.ps1` (ASCII only), `build_release.py`.
+- `dammit/vendor/` — pinned trees from `dammit/vendor_manifest.toml`,
+  gitignored except `patches/` and `Versions.md`: DiffSynth-Studio at the
+  **same SHA as FUK** (`acf2ad2`, 2.1.9) with FUK's patches (bump both
+  projects together), and `cuss` (github.com/CastleGreyscale/cuss, the
+  shared plumbing; bump deliberately, FUK pins the same repo).
 - `dammit/resources/ucs/ucs_v8_2_1.csv` — official UCS table (753 CatIDs).
 - `web/` — static landing site, built from fuk-ai.io (`../fuk/web`); see `web/README.md`.
   Its Mix demo is a JS port of `mix/loudness.py`: port loudness changes there too.
 
 ## Run / test
-- `./setup.sh` (`DAMMIT_VENV`, `DAMMIT_TORCH_INDEX`, `DAMMIT_SKIP_DIFFSYNTH`,
-  `DAMMIT_DIFFSYNTH_URL`), `./start.sh [--lan]` → backend :8001, Vite :3001.
-  Ports are offset from FUK's 8000/3000 on purpose.
-- `./venv/bin/pytest` — real suite, no GPU/network (uses `FakeEmbedder`).
-- `./venv/bin/ruff check dammit tests`.
+- `./setup.sh` (`DAMMIT_VENV`, `DAMMIT_CUDA`): uv, `vendor sync`, `uv sync
+  --frozen`, `dammit setup`, frontend. `./start.sh [--lan]` = `dammit dev` →
+  backend :8001, Vite :3001. Ports are offset from FUK's 8000/3000 on purpose.
+- `venv/bin/pytest` — real suite, no GPU/network (uses `FakeEmbedder`).
+  conftest.py points every DAMMIT_* and CUSS_* folder at a temp dir.
+- `venv/bin/python tests/smoke_install.py` — setup → run → serve → stop.
+- `venv/bin/ruff check dammit tests install`.
 - `DAMMIT_CONFIG_DIR` / `DAMMIT_DATA_DIR` relocate config/data (tests, pods,
   throwaway servers — don't point experiments at the live index).
-- Models: `./venv/bin/python -m dammit.utils.download_models` (CLAP into
+- Models: `dammit models get clap|demucs|<models.json key>` (CLAP into
   `<models_root>/laion/larger_clap_general`, converted to safetensors).
 
 ## Conventions

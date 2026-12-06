@@ -190,7 +190,7 @@ def setup_generate_routes(app: FastAPI, *, service: GenerateService, jobs: JobMa
             raise HTTPException(404, "generation not found") from None
         cache = path.parent / f"peaks_{buckets}.json"
         if cache.exists():
-            return json.loads(cache.read_text())
+            return json.loads(cache.read_text(encoding="utf-8"))
         data = audio_io.compute_peaks(path, buckets)
-        cache.write_text(json.dumps(data))
+        cache.write_text(json.dumps(data), encoding="utf-8")
         return data

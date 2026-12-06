@@ -1,0 +1,103 @@
+# Tag vX.Y.Z → build the archives → test-install them on Linux and Windows
+# with the real installer scripts → publish a GitHub release. The installers
+# download from releases/latest/download/<name>, so asset names are fixed.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.13"
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Tag matches dammit.__version__
+        run: |
+          v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' dammit/__init__.py)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != version $v"; exit 1; }
+
+      - name: Keep LF on checkout (vendor patches apply byte-for-byte)
+        run: git config --global core.autocrlf false
+
+      - name: Vendor trees (stdlib only: fetches cuss itself)
+        run: uv run --no-project --python 3.12 python -m dammit.cli vendor sync
+
+      - name: Build UI
+        working-directory: dammit/ui
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Archives
+        run: uv run --no-project --python 3.12 python install/build_release.py --out release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/
+
+  test-install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      DAMMIT_NO_SETUP: "1"
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      - name: Install (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          DAMMIT_ARCHIVE_URL="file://$PWD/release/dammit.tar.gz" sh release/install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:DAMMIT_ARCHIVE_URL = "$PWD\release\dammit.zip"
+          ./release/install.ps1
+          "$env:LOCALAPPDATA\cuss\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Setup + doctor
+        # pwsh on both: Git Bash can't run the Windows launcher (dammit.cmd) as `dammit`.
+        shell: pwsh
+        run: |
+          dammit setup --yes --json | Out-File setup.json
+          if ($LASTEXITCODE -ne 0) { Get-Content setup.json; exit 1 }
+          dammit doctor --no-gpu
+          exit 0
+
+  publish:
+    needs: test-install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '$0 ~ "^## \\[?"v"\\]?" {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "DAMMIT $v" > notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --title "DAMMIT ${GITHUB_REF_NAME#v}" --notes-file notes.md

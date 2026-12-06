@@ -8,7 +8,7 @@
   "_library_roots_comment": "List of {\"path\": \"/mnt/sfx/BOOM\", \"label\": \"BOOM\"}. Also editable from the Library tab. A root whose path is missing is marked offline; its rows are kept.",
 
   "index_dir": "",
-  "_index_dir_comment": "Catalog DB, embedding shards and waveform caches. Empty = dammit/ui/data/index. Put it on fast local storage.",
+  "_index_dir_comment": "Catalog DB, embedding shards and waveform caches. Empty = <data folder>/index (`dammit config show` prints the data folder). Put it on fast local storage.",
 
   "index": {
     "extensions": [".wav", ".wave", ".bwf", ".aif", ".aiff", ".aifc", ".flac", ".mp3", ".ogg"],
@@ -67,7 +67,7 @@
 
   "generate": {
     "outputs_dir": "",
-    "_outputs_dir_comment": "Where generations are written (one folder each: audio.wav + metadata.json). Empty = dammit/ui/data/generations.",
+    "_outputs_dir_comment": "Where generations are written (one folder each: audio.wav + metadata.json). Empty = <data folder>/generations.",
     "vram": {
       "preset": "low",
       "_preset_comment": "none | low (CPU offload, bf16) | fp8 (CPU offload, fp8 denoiser weights) | disk. LTX-2.5's DiT is 42 GB, so 'none' does not fit a 24 GB card.",

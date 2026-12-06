@@ -25,7 +25,7 @@ def load_models(config_dir: Path | None = None) -> dict[str, dict[str, Any]]:
     path = Path(config_dir or CONFIG_DIR) / MODELS_FILE
     if not path.exists():
         return {}
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         raw = json.load(f)
     return {k: v for k, v in raw.items() if not k.startswith("_") and isinstance(v, dict)}
 

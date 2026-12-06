@@ -195,7 +195,7 @@ def setup_match_routes(app: FastAPI, *, service: MatchService, jobs: JobManager,
             raise HTTPException(404, "audio not found") from None
         cache = p.parent / f".peaks_{name}_{buckets}.json"
         if cache.exists() and cache.stat().st_mtime >= p.stat().st_mtime:
-            return json.loads(cache.read_text())
+            return json.loads(cache.read_text(encoding="utf-8"))
         data = audio_io.compute_peaks(p, buckets)
-        cache.write_text(json.dumps(data))
+        cache.write_text(json.dumps(data), encoding="utf-8")
         return data

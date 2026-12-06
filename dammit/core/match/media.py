@@ -173,7 +173,7 @@ def read_prompt(media: Path) -> str | None:
     if not meta.exists():
         return None
     try:
-        m = json.loads(meta.read_text())
+        m = json.loads(meta.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     p = m.get("prompt") or (m.get("params") or {}).get("prompt")

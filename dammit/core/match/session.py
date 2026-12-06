@@ -88,7 +88,7 @@ class SessionStore:
         p = self.dir_of(sid) / "session.json"
         if not p.exists():
             raise KeyError(sid)
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
 
     def list(self, limit: int = 200) -> list[dict[str, Any]]:
         if not self.root.exists():
@@ -98,7 +98,7 @@ class SessionStore:
             if not GEN_ID_RE.match(d.name) or not (d / "session.json").exists():
                 continue
             try:
-                s = json.loads((d / "session.json").read_text())
+                s = json.loads((d / "session.json").read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
             evs = s.get("events", [])
