@@ -28,7 +28,7 @@ jobs:
       - name: Keep LF on checkout (vendor patches apply byte-for-byte)
         run: git config --global core.autocrlf false
 
-      - name: Vendor trees (stdlib only: fetches cuss itself)
+      - name: "Vendor trees (stdlib only: fetches cuss itself)"
         run: uv run --no-project --python 3.12 python -m dammit.cli vendor sync
 
       - name: Build UI
