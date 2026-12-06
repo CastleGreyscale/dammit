@@ -219,6 +219,15 @@ class JobManager:
 
 _REAL_STDOUT = sys.__stdout__
 _REAL_STDERR = sys.__stderr__
+# A log line must never fail a job. A Windows console without UTF-8 mode is
+# cp1252, and "→" in a job's log raised UnicodeEncodeError mid-export (found by
+# CI). Unencodable characters print as "?" instead; the job record keeps them.
+for _stream in (_REAL_STDOUT, _REAL_STDERR):
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(errors="replace")
+        except (OSError, ValueError):
+            pass
 
 
 class _TeeStream:
