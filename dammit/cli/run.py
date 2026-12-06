@@ -103,10 +103,14 @@ def _start_backend(args, port: int, *, serve_ui: bool) -> subprocess.Popen:
     # The server exits by itself if this process disappears without cleaning
     # up (SIGKILL, a closed terminal) — see _watch_parent in the server.
     env["DAMMIT_PARENT_PID"] = str(os.getpid())
-    # SIGTERM (how a supervisor such as the Tauri shell stops us) takes the
-    # same orderly path as Ctrl+C.
-    if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, _raise_interrupt)
+    # SIGTERM (how a supervisor such as the Tauri shell stops us) and, on
+    # Windows, Ctrl+Break (how a parent stops a console process group) take
+    # the same orderly path as Ctrl+C. Python's default for SIGBREAK is to
+    # exit on the spot, which left the server running until the watchdog
+    # noticed, still holding the catalog open (found by Windows CI).
+    for name in ("SIGTERM", "SIGBREAK"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _raise_interrupt)
     kwargs = {}
     if sys.platform == "win32":
         # Own process group, so Ctrl+C in this console reaches us first and we

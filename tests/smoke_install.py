@@ -23,6 +23,14 @@ from pathlib import Path
 PORT = int(os.environ.get("SMOKE_PORT", "8798"))
 
 
+def _port_open(port: int) -> bool:
+    import socket
+
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 def dammit(*args: str, env: dict, **kw) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "dammit.cli", *args], env=env, text=True,
                           capture_output=True, check=False, **kw)
@@ -85,6 +93,13 @@ def main() -> int:
                     proc.wait(timeout=60)
                 except subprocess.TimeoutExpired:
                     proc.kill()
+            # Stopping `dammit run` must stop its server too: until it does,
+            # Windows can't delete the catalog it holds open.
+            deadline = time.monotonic() + 20
+            while _port_open(PORT):
+                if time.monotonic() > deadline:
+                    raise SystemExit(f"server still listening on {PORT} after `dammit run` stopped")
+                time.sleep(0.5)
     print("smoke ok")
     return 0
 
