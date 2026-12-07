@@ -57,7 +57,12 @@ do what FUK does.
   `gpu=True` jobs in the `generate` exclusive slot.
 - Frontend: plain JSX, no UI/state libraries. Classes `dm-` prefixed,
   localStorage keys `dammit_*`, one CSS file per area in `src/styles/`,
-  tokens in `variables.css` (teal accent; FUK is purple).
+  tokens in `variables.css`: the same names and values as FUK's (the
+  utilitarian, Nuke-style look), only the accent differs (teal; FUK is
+  purple). `styles/cuss/base.css` is a copy of FUK's shared base; change both.
+  Padding/margin/gap use the spacing tokens only: `tests/test_ui_css.py`
+  fails otherwise, `dammit/ui/tools/spacing_sweep.py --write` fixes it.
+  Inter is bundled (`@fontsource-variable/inter`).
 
 ## Index invariants (don't break these)
 - Paths are stored relative to their root. Missing root dir, or an empty dir

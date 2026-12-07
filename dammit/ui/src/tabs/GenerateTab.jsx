@@ -16,6 +16,15 @@ import * as gen from '../utils/generateApi';
 import { genKey, inputKey } from '../utils/sources';
 import { formatDuration, formatTime } from '../utils/helpers';
 import { useLocalStorage } from '../hooks/useLocalStorage';
+import { useUiDefaults } from '../hooks/useUiDefaults';
+
+// Prompt text size (px). The rest of the UI is deliberately small; prompts are
+// what you read and edit closely, so they get their own size. Default comes
+// from defaults.json `ui.prompt_font_px`; moving the slider keeps a size in
+// this browser (null = follow the config), double-click resets it. Same
+// control as FUK's prompt panel.
+const PROMPT_FONT_MIN = 11;
+const PROMPT_FONT_MAX = 22;
 import { player, useAudition } from '../hooks/useAudition';
 import Waveform from '../components/Waveform';
 import RegionEditor from '../components/RegionEditor';
@@ -60,6 +69,10 @@ function seedText(s) { return s === '' || s == null ? 'random' : s; }
 export default function GenerateTab({ genJob, startGenerate, pendingInput, clearPendingInput, onError }) {
   const [form, setForm] = useLocalStorage('dammit_generate_form', DEFAULT_FORM);
   const [input, setInput] = useLocalStorage('dammit_generate_input', null);  // {kind,id,name,duration,start}
+  const uiDefaults = useUiDefaults();
+  const [storedFontPx, setPromptFontPx] = useLocalStorage('dammit_prompt_font_px', null);
+  const promptFontPx = Math.min(PROMPT_FONT_MAX, Math.max(PROMPT_FONT_MIN,
+    Number(storedFontPx) || Number(uiDefaults.prompt_font_px) || 14));
   const [regions, setRegions] = useState([]);
   const [models, setModels] = useState(null);
   const [history, setHistory] = useState([]);
@@ -205,7 +218,7 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
   const pct = job ? Math.round((job.progress || 0) * 100) : 0;
 
   return (
-    <div className="dm-generate">
+    <div className="dm-generate" style={{ '--prompt-font-size': `${promptFontPx}px` }}>
       {/* ------------------------------------------------------------ form */}
       <section className="dm-gen-form">
         <div className="dm-row">
@@ -231,9 +244,25 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
         </div>
         <p className="dm-small dm-muted">{MODE_INFO[mode]?.help}</p>
 
-        <label className="dm-field">
-          <span>Prompt</span>
+        <div className="dm-field">
+          <span className="dm-row">Prompt
+            <span className="dm-spacer" />
+            <label
+              className="dm-prompt-size"
+              title={`Prompt text size: ${promptFontPx}px${storedFontPx == null ? ' (config default)' : ''} · double-click to reset`}
+              onDoubleClick={() => setPromptFontPx(null)}
+            >
+              <span aria-hidden="true">A</span>
+              <input
+                type="range" min={PROMPT_FONT_MIN} max={PROMPT_FONT_MAX} step={1} value={promptFontPx}
+                onChange={(e) => setPromptFontPx(Number(e.target.value))}
+                aria-label="Prompt text size"
+              />
+              <span className="dm-prompt-size-big" aria-hidden="true">A</span>
+            </label>
+          </span>
           <textarea
+            aria-label="Prompt"
             className="dm-input dm-gen-prompt"
             rows={4}
             placeholder={mode === 't2m' ? 'Tense cinematic underscore, low strings ostinato, distant taiko hits, no vocals.' : mode === 't2a'
@@ -243,7 +272,7 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
             onChange={(e) => set({ prompt: e.target.value })}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(); }}
           />
-        </label>
+        </div>
 
         {needsInput && (
           <div
@@ -334,7 +363,7 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
           )}
           {fields.has('lyrics') && (
             <label className="dm-field"><span>Lyrics</span>
-              <textarea className="dm-input dm-small" rows={3} placeholder={defaults.lyrics || '[Instrumental]'} value={form.lyrics} onChange={(e) => set({ lyrics: e.target.value })} />
+              <textarea className="dm-input dm-small dm-prompt-sized" rows={3} placeholder={defaults.lyrics || '[Instrumental]'} value={form.lyrics} onChange={(e) => set({ lyrics: e.target.value })} />
             </label>
           )}
           {(fields.has('bpm') || fields.has('keyscale')) && (
@@ -371,7 +400,7 @@ export default function GenerateTab({ genJob, startGenerate, pendingInput, clear
                 {form.negative != null && <button className="dm-link" onClick={() => set({ negative: null })}>use default</button>}
               </span>
               <textarea
-                className="dm-input dm-small" rows={3}
+                className="dm-input dm-small dm-prompt-sized" rows={3}
                 value={form.negative ?? defaults.negative_prompt ?? ''}
                 onChange={(e) => set({ negative: e.target.value })}
               />

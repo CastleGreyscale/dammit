@@ -78,6 +78,9 @@ BUILTIN_DEFAULTS: dict[str, Any] = {
             "pipeline_cache_slots": 1,
         },
     },
+    "ui": {
+        "prompt_font_px": 14,
+    },
 }
 
 _write_lock = threading.Lock()
