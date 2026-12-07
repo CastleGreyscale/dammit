@@ -116,7 +116,11 @@ def _walk(root: Path, exts: set[str], skip_hidden: bool, ctx: TaskContext,
                     st = ent.stat(follow_symlinks=True)
                 except OSError:
                     continue
-                out.append(_Entry(os.path.relpath(ent.path, root), st.st_size, st.st_mtime_ns))
+                # Forward slashes on every OS: the catalog stays valid when a
+                # library (and its index) is opened from Linux and Windows,
+                # and rel paths compare equal across rescans from either.
+                rel = Path(os.path.relpath(ent.path, root)).as_posix()
+                out.append(_Entry(rel, st.st_size, st.st_mtime_ns))
         now = time.monotonic()
         if now - last_report > 1.0:
             ctx.check_cancel()

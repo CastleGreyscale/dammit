@@ -81,7 +81,7 @@ class MixService:
         out = []
         for e in sorted(d.iterdir(), key=lambda p: int(p.name) if p.name.isdigit() else 0):
             if e.name.isdigit() and (e / "export.json").exists():
-                out.append(json.loads((e / "export.json").read_text()))
+                out.append(json.loads((e / "export.json").read_text(encoding="utf-8")))
         return out
 
     def exports(self, sid: str) -> list[dict[str, Any]]:

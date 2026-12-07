@@ -29,7 +29,6 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from fastapi.staticfiles import StaticFiles
 
 from dammit import __version__
 from dammit.core.config import load_defaults
@@ -54,7 +53,7 @@ log.header(f"DAMMIT {__version__} — Diffusion Audio Matching, Mixing & Indexin
 
 if not (CONFIG_DIR / "defaults.json").exists():
     log.warning("Config", f"{CONFIG_DIR / 'defaults.json'} not found — using built-in "
-                "defaults. Run ./setup.sh to create it.")
+                "defaults. Run `dammit setup` to create it.")
 
 CFG = load_defaults()
 jobs = JobManager(log=log)
@@ -183,15 +182,50 @@ setup_generate_routes(app, service=generator, jobs=jobs, log=log)
 setup_match_routes(app, service=matcher, jobs=jobs, log=log)
 setup_mix_routes(app, service=mixer, jobs=jobs, log=log)
 
-# A production build (bun run build) is served from the backend directly, so
-# the app works without the Vite dev server.
-_DIST = UI_DIR / "dist"
-if _DIST.is_dir():
-    app.mount("/", StaticFiles(directory=_DIST, html=True), name="ui")
+# `dammit run` serves the built UI (dammit/ui/dist) from this process, so users
+# need no Node and only one port. Registered last on purpose: it adds a
+# catch-all route, and Starlette matches routes in registration order.
+# `dammit dev` sets DAMMIT_SERVE_UI=0 and lets Vite serve the UI instead.
+if os.environ.get("DAMMIT_SERVE_UI", "1") != "0" and (UI_DIR / "dist" / "index.html").is_file():
+    from cuss.serve import mount_spa
+
+    mount_spa(app, UI_DIR / "dist")
+    log.info("Server", f"serving the UI from {UI_DIR / 'dist'}")
+
+
+def _watch_parent() -> None:
+    """Exit when the `dammit run` / `dammit dev` process that started us is gone.
+
+    It normally stops us in order; this covers the cases where it can't (it
+    was SIGKILLed, its terminal closed). Without it the server lingers as an
+    orphan holding the GPU and the port. psutil, not os.getppid(), so it
+    behaves the same on Windows, which doesn't reparent to pid 1.
+    """
+    parent = os.environ.get("DAMMIT_PARENT_PID")
+    if not parent:
+        return
+    import threading
+
+    import psutil
+
+    def _loop():
+        while psutil.pid_exists(int(parent)):
+            time.sleep(2)
+        log.info("Server", "parent process gone — exiting")
+        os._exit(0)
+
+    threading.Thread(target=_loop, name="parent-watch", daemon=True).start()
 
 
 if __name__ == "__main__":
+    from cuss import config as _cuss_config
+
+    _watch_parent()
+    # Localhost only by default: DAMMIT has no login, and it serves your sound
+    # library's files to anyone who can reach it. `dammit run --lan` opens it.
     host = os.environ.get("DAMMIT_HOST", "127.0.0.1")
-    port = int(os.environ.get("DAMMIT_PORT", "8001"))
+    # DAMMIT_PORT is set by `dammit run` / `dammit dev`; cuss.toml [apps.dammit]
+    # port is the persistent setting; 8001 sits beside FUK's 8000.
+    port = int(os.environ.get("DAMMIT_PORT") or _cuss_config.get("apps.dammit.port", 8001))
     log.info("Server", f"listening on http://{host}:{port}")
     uvicorn.run(app, host=host, port=port, log_level="info")

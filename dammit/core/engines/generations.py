@@ -82,7 +82,7 @@ class GenerationStore:
         p = self.dir_of(gen_id) / META_NAME
         if not p.exists():
             raise KeyError(gen_id)
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
 
     def list(self, limit: int = 200) -> list[dict[str, Any]]:
         if not self.root.exists():
@@ -92,7 +92,7 @@ class GenerationStore:
             if not GEN_ID_RE.match(d.name) or not (d / META_NAME).exists():
                 continue
             try:
-                out.append(json.loads((d / META_NAME).read_text()))
+                out.append(json.loads((d / META_NAME).read_text(encoding="utf-8")))
             except (OSError, json.JSONDecodeError):
                 continue
             if len(out) >= limit:

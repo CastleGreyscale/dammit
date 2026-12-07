@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to DAMMIT. Releases are tagged `vX.Y.Z`; the release workflow
+publishes the section for that version as the GitHub release notes.
+
+## [0.1.0] - 2026-12-07
+
+First tagged release. The headline is installing in one command on Linux and Windows,
+the same way as FUK.
+
+### Added
+- **One-line installers**: `install.sh` for Linux and `install.ps1` for native Windows (no WSL, no admin). They bring their own Python via uv, pick the CUDA 13.2 or 12.6 PyTorch build from your driver, and add a `dammit` command plus a menu / Start Menu entry.
+- **The `dammit` command**: `setup`, `run`, `dev`, `doctor`, `models list|get`, `config show|set|update`, `update`, `vendor sync|status|export`. Status commands take `--json`. Same commands as FUK's `fuk`.
+- **`dammit run`** serves the built UI and the API on one port (8001). No Node at runtime.
+- **`dammit doctor`** checks the GPU, the driver vs the CUDA build, the config, the models folder, CLAP / Demucs / Generate models, library folders, the index, vendor trees, the UI build, Match's FUK source, the port and Ollama. Each problem comes with its fix.
+- **`dammit models get`** downloads CLAP, Demucs and the Generate models into the models folder shared with FUK (Hugging Face first, ModelScope as the fallback), with licence notes first.
+- **Config updates**: settings live in platform folders (`~/.config/cuss/dammit`, `%APPDATA%\cuss\dammit`) and `dammit config update` merges a new version's settings into yours, keeping your changes. Git checkouts keep their in-repo folders.
+- **The UI takes FUK's look**: utilitarian (flat, 12px, neutral grays, teal accent), Inter bundled, one spacing scale, footer tabs fixed at the centre, and a prompt text-size slider on the Generate tab (`ui.prompt_font_px`).
+
+### Changed
+- Shared plumbing comes from [cuss](https://github.com/CastleGreyscale/cuss) (pinned), the same code FUK uses.
+- Match finds FUK's output through the shared `cuss.toml` instead of a hard-coded path.
+- `setup.sh` is now a short uv-based script for git checkouts, and `start.sh` runs `dammit dev`.
+
+### Fixed
+- A clean install no longer crashes when Match describes a shot (`httpx` was only a dev dependency).
+- JSON files are read as UTF-8 on every platform.

@@ -24,16 +24,41 @@ matches and builds the sound.
 | M3 | Matching (separate → detect → match → swap / generate), Match tab | done (first pass) |
 | M4 | Mixing and export: BS.1770 loudness targets, true-peak limiter, dialogue ducking, video mux | done |
 
-## Install and run
+## Install
+
+**Linux**
 
 ```bash
-./setup.sh                 # Python 3.12 venv, CUDA torch, DAMMIT, DiffSynth (pinned), configs, frontend
-./start.sh                 # backend http://127.0.0.1:8001, UI http://127.0.0.1:3001
+curl -LsSf https://github.com/CastleGreyscale/dammit/releases/latest/download/install.sh | sh
 ```
 
-- The ports are offset from FUK's (8000/3000), so both apps can run at once.
-- `./start.sh --lan` exposes DAMMIT on your network. There is no login, so anyone who can reach it can play your library.
-- Set `models_root` in `dammit/config/defaults.json`. Pointing it at FUK's `models_root` shares DiffSynth weights between the two apps. CLAP downloads there on first use, or fetch it ahead of time with `./venv/bin/python -m dammit.utils.download_models`.
+**Windows** (PowerShell; no admin, no WSL)
+
+```powershell
+irm https://github.com/CastleGreyscale/dammit/releases/latest/download/install.ps1 | iex
+```
+
+The installer brings its own Python (via [uv](https://docs.astral.sh/uv/)), picks the CUDA 13.2 or 12.6 PyTorch build from your NVIDIA driver, and adds a `dammit` command plus a menu / Start Menu entry. Then `dammit setup` asks where model weights go. If FUK is installed, it offers FUK's models folder, so shared weights are never downloaded twice. Re-running the installer updates DAMMIT, or run `dammit update`.
+
+```bash
+dammit run                    # start: http://127.0.0.1:8001
+dammit models get clap        # CLAP (under 1 GB): Sound search and embedding
+dammit models get demucs      # dialogue separation for Match (84 MB)
+dammit models list            # everything else, with sizes and licences
+dammit doctor                 # checks every layer and says how to fix what's wrong
+```
+
+- DAMMIT runs on port 8001 and FUK on 8000, so both can run at once.
+- `dammit run --lan` exposes DAMMIT on your network. There is no login, so anyone who can reach it can play your library.
+- Match finds FUK's generations on its own: FUK records its output folder in the shared `cuss.toml` (`~/.config/cuss/`, `%APPDATA%\cuss\`).
+- Windows notes: [docs/WINDOWS.md](docs/WINDOWS.md).
+
+### From a git checkout (contributors)
+
+```bash
+./setup.sh      # uv, pinned vendor trees (DiffSynth, cuss), the locked environment, configs, frontend
+./start.sh      # = venv/bin/dammit dev: backend :8001 + Vite :3001 with hot reload
+```
 
 ## Using the Library tab
 
@@ -103,31 +128,34 @@ Generate runs DiffSynth's audio models on the GPU, one job at a time. Weights lo
 - **Text → Music / Cover / Repaint** (ACE-Step 1.5): captions with optional lyrics, BPM and key. Turbo makes 30 s of music in about a second; base does cover and repaint.
 - **Variation:** pick an input sound and a strength, and get a new take on it. Strength is the share of noise mixed in: about 0.2 stays close to the input, 0.8 and up is mostly new. Draw regions to vary only part of the sound.
 
-Inputs can be a dropped file, a Library sound (the **Generate** button in its detail panel), or an earlier generation (**Use as input**). Every take is saved under `dammit/ui/data/generations/<id>/` as a float WAV plus `metadata.json`, which holds every setting, the seed and the input. **Reuse settings** reloads them into the form. You can drag a take out to a DAW.
+Inputs can be a dropped file, a Library sound (the **Generate** button in its detail panel), or an earlier generation (**Use as input**). Every take is saved in DAMMIT's data folder under `generations/<id>/` as a float WAV plus `metadata.json`, which holds every setting, the seed and the input. **Reuse settings** reloads them into the form. You can drag a take out to a DAW.
 
 ## Config
 
-Everything lives in `dammit/config/defaults.json`. On a development machine this is a symlink into the private `dammitData` repo. Keys starting with `_` are comments.
+Everything lives in `defaults.json` in DAMMIT's config folder (`dammit config show` prints where: `~/.config/cuss/dammit/` on Linux, `%APPDATA%\cuss\dammit\` on Windows; in a git checkout, `dammit/config`). Keys starting with `_` are comments. Edit freely: `dammit config update` merges a new version's settings in and keeps your changes.
 
 | Key | Meaning |
 |---|---|
 | `library_roots` | `[{path, label}]`. Also editable from the UI. |
-| `index_dir` | Catalog DB, embedding shards and waveform cache. Default `dammit/ui/data/index`. Use fast local storage. |
+| `index_dir` | Catalog DB, embedding shards and waveform cache. Default `<data folder>/index`. Use fast local storage. |
 | `index.scan_workers` | Threads for metadata parsing (I/O bound). Raise it for NAS roots. |
 | `embed.*` | CLAP model, window/hop (10 s / 5 s), max windows per file, batch size, decode workers. |
 | `search.*` | Result limit, RRF k, CLAP text template and long-file penalty. |
-| `match.source_roots` | Folders scanned for AV generations to match. Default: FUK's cache. |
+| `match.source_roots` | Folders scanned for AV generations to match. Empty (the default) = FUK's cache, found through `cuss.toml`. |
 | `match.*` | Candidates per event, swap tail length, generate model and strength, session folder. |
-| `generate.outputs_dir` | Where generations go. Default `dammit/ui/data/generations`. |
+| `generate.outputs_dir` | Where generations go. Default `<data folder>/generations`. |
 | `generate.vram.preset` | `low` (CPU offload, bf16; the default), `fp8` (fp8 denoiser weights), `disk`, or `none`. |
 
-`dammit/config/models.json` is the diffusion model registry, in the same shape as FUK's. Each entry names its DiffSynth pipeline, its weight files and its DAMMIT runner.
+`models.json`, beside it, is the diffusion model registry, in the same shape as FUK's. Each entry names its DiffSynth pipeline, its weight files and its DAMMIT runner.
 
 ## Development
 
 ```bash
-./venv/bin/pytest          # no GPU or network needed
-./venv/bin/ruff check dammit tests
+venv/bin/pytest                       # no GPU or network needed
+venv/bin/ruff check dammit tests install
+venv/bin/python tests/smoke_install.py   # setup → run → serve → stop, in temp folders
 ```
+
+Shared plumbing (paths, `cuss.toml`, doctor, config merge, UI base CSS) lives in [cuss](https://github.com/CastleGreyscale/cuss), pinned in `dammit/vendor_manifest.toml`.
 
 See [CLAUDE.md](CLAUDE.md) for conventions, [docs/INDEXING.md](docs/INDEXING.md) for how the index works , [docs/GENERATE.md](docs/GENERATE.md) for the diffusion side, [docs/MATCHING.md](docs/MATCHING.md) for matching and [docs/MIXING.md](docs/MIXING.md) for mixing and export.

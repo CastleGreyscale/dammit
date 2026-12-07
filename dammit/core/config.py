@@ -51,7 +51,7 @@ BUILTIN_DEFAULTS: dict[str, Any] = {
         "text_length_penalty": 0.03,
     },
     "match": {
-        "source_roots": ["/home/brad/ai/fuk/fuk/cache"],
+        "source_roots": [],   # empty = FUK's cache, via cuss.toml (paths.fuk_cache_dir)
         "sessions_dir": "",
         "max_seconds": 300,
         "candidates": 8,

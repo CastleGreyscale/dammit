@@ -1,0 +1,157 @@
+{
+  "_comment": "Diffusion model registry for the Generate tab. Same entry shape as FUK's models.json (model_id, pipeline, components[{pattern}], tokenizer, pipeline_kwargs, enabled) plus DAMMIT fields: runner (which runner in dammit/core/engines drives it), modes, sample_rate, max_seconds, defaults. Weights load from defaults.json models_root, normally FUK's, so nothing is downloaded twice.",
+  "ltx25_audio": {
+    "label": "LTX-2.5 Audio",
+    "description": "LTX-2.5 22B run audio-only: text to sound effects/ambience, retake regions of a sound, or make variations of one (e.g. a BOOM match).",
+    "model_id": "Lightricks/LTX-2.5",
+    "pipeline": "ltx2",
+    "runner": "ltx2_audio",
+    "modes": [
+      "t2a",
+      "retake",
+      "variation"
+    ],
+    "sample_rate": 48000,
+    "max_seconds": 20,
+    "size_gb": 75,
+    "_components_comment": "Audio-only needs no video VAE or upscaler, so they are left out: that saves 2.5 GB of RAM and the load time. The tokenizer and text_encoder_post_modules come from DiffSynth-Studio/LTX-2.5-Repackage (ModelScope only), the same files FUK uses.",
+    "components": [
+      {
+        "pattern": "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"
+      },
+      {
+        "model_id": "DiffSynth-Studio/LTX-2.5-Repackage",
+        "pattern": "text_encoder_post_modules.safetensors"
+      },
+      {
+        "pattern": "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors"
+      },
+      {
+        "pattern": "vae/ltx-2.5-audio-vae-bf16.safetensors"
+      }
+    ],
+    "tokenizer": {
+      "model_id": "DiffSynth-Studio/LTX-2.5-Repackage",
+      "pattern": "tokenizer/"
+    },
+    "defaults": {
+      "steps": 30,
+      "cfg_scale": 3.0,
+      "duration": 5.0,
+      "strength": 0.6,
+      "negative_prompt": "silent or muted audio, distorted audio, clipping, crackling artifacts, robotic, metallic artifacts, muffled, low quality, background music"
+    },
+    "enabled": true
+  },
+  "_ace_comment": "ACE-Step 1.5 (music). Download into models_root: ACE-Step/Ace-Step1.5 (acestep-v15-turbo/, Qwen3-Embedding-0.6B/, vae/, about 6 GB; the 1.7B 5Hz LM is not needed) and ACE-Step/acestep-v15-base (4.8 GB). Fits on a 24 GB card whole, so vram_preset 'none'.",
+  "ace15_turbo": {
+    "label": "ACE-Step 1.5 Turbo (music)",
+    "description": "Text to music in seconds: 8 steps, about 1.3 s for 30 s of audio on a 4090. Captions plus optional lyrics ([Instrumental] for none), BPM and key.",
+    "model_id": "ACE-Step/Ace-Step1.5",
+    "pipeline": "ace_step",
+    "runner": "ace_step",
+    "sample_rate": 48000,
+    "max_seconds": 240,
+    "vram_preset": "none",
+    "extra_configs": {
+      "text_tokenizer_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "Qwen3-Embedding-0.6B/"
+      },
+      "silence_latent_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "acestep-v15-turbo/silence_latent.pt"
+      }
+    },
+    "fields": [
+      "lyrics",
+      "bpm",
+      "keyscale",
+      "timesignature",
+      "vocal_language"
+    ],
+    "modes": [
+      "t2m"
+    ],
+    "size_gb": 6.3,
+    "components": [
+      {
+        "pattern": "acestep-v15-turbo/model.safetensors"
+      },
+      {
+        "pattern": "Qwen3-Embedding-0.6B/model.safetensors"
+      },
+      {
+        "pattern": "vae/diffusion_pytorch_model.safetensors"
+      }
+    ],
+    "defaults": {
+      "steps": 8,
+      "cfg_scale": 1.0,
+      "shift": 3.0,
+      "duration": 30,
+      "lyrics": "[Instrumental]",
+      "timesignature": "4",
+      "vocal_language": "unknown"
+    },
+    "enabled": true
+  },
+  "ace15_base": {
+    "label": "ACE-Step 1.5 Base (music, cover, repaint)",
+    "description": "Undistilled ACE-Step: 50 steps with CFG. Text to music, cover (restyle an input while keeping its structure) and repaint (regenerate time ranges of a track).",
+    "model_id": "ACE-Step/acestep-v15-base",
+    "pipeline": "ace_step",
+    "runner": "ace_step",
+    "sample_rate": 48000,
+    "max_seconds": 240,
+    "vram_preset": "none",
+    "extra_configs": {
+      "text_tokenizer_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "Qwen3-Embedding-0.6B/"
+      },
+      "silence_latent_config": {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "acestep-v15-turbo/silence_latent.pt"
+      }
+    },
+    "fields": [
+      "lyrics",
+      "bpm",
+      "keyscale",
+      "timesignature",
+      "vocal_language"
+    ],
+    "modes": [
+      "t2m",
+      "cover",
+      "repaint"
+    ],
+    "size_gb": 6.3,
+    "components": [
+      {
+        "pattern": "model.safetensors"
+      },
+      {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "Qwen3-Embedding-0.6B/model.safetensors"
+      },
+      {
+        "model_id": "ACE-Step/Ace-Step1.5",
+        "pattern": "vae/diffusion_pytorch_model.safetensors"
+      }
+    ],
+    "defaults": {
+      "steps": 50,
+      "cfg_scale": 4.0,
+      "shift": 3.0,
+      "duration": 30,
+      "lyrics": "[Instrumental]",
+      "timesignature": "4",
+      "vocal_language": "unknown",
+      "cover_strength": 0.5,
+      "strength": 0.9
+    },
+    "enabled": true
+  }
+}

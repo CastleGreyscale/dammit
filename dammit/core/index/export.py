@@ -144,7 +144,7 @@ def export_files(catalog: Catalog, file_ids: Iterable[int], dest: Path, ctx: Tas
             stats["copied"] += 1
             stats["bytes"] += target.stat().st_size
             if len(written) < LIST_MAX_FILES:
-                written.append(str(target.relative_to(dest)))
+                written.append(target.relative_to(dest).as_posix())
         ctx.progress(i + 1, total)
 
     level = "success" if not (stats["failed"] or stats["missing"]) else "warning"

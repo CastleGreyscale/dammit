@@ -274,12 +274,12 @@ def setup_library_routes(app: FastAPI, *, state: LibraryState, jobs: JobManager,
         path, info = _resolve(file_id)
         cache = state.peaks_dir / f"{file_id}_{info.get('quick_hash') or 'x'}_{buckets}.json"
         if cache.exists():
-            return json.loads(cache.read_text())
+            return json.loads(cache.read_text(encoding="utf-8"))
         try:
             data = audio_io.compute_peaks(path, buckets)
         except Exception as e:
             raise HTTPException(422, f"could not decode: {e}") from e
-        cache.write_text(json.dumps(data))
+        cache.write_text(json.dumps(data), encoding="utf-8")
         return data
 
     # ---------------------------------------------------------------- facets

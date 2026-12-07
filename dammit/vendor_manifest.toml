@@ -1,0 +1,24 @@
+# Pinned upstream trees under dammit/vendor/. Single source of truth for
+# `dammit vendor sync` (dev checkouts, CI, release builds). End users never run
+# a sync: the release archive ships these trees already checked out and
+# patched, so no git is needed.
+#
+#   sha        exact commit, checked out detached
+#   patches    dir (relative to dammit/vendor/patches) whose 0*.patch files are
+#              applied in order; "." means the top level
+#   package    installed by uv from this path (see [tool.uv.sources])
+
+[DiffSynth-Studio]
+# Same pin and patches as FUK (fuk/vendor_manifest.toml): the two apps share a
+# models_root and pipelines. Bump both together.
+url = "https://github.com/modelscope/DiffSynth-Studio.git"
+sha = "acf2ad29c65f436633f57beec1caaa1296760331"  # 2.1.9, 2026-10-09
+patches = "."
+package = true
+
+[cuss]
+# Shared CUSS plumbing (paths, cuss.toml, doctor, config merge, SPA serving).
+# Same repo FUK pins; bump deliberately and re-run both apps' tests.
+url = "https://github.com/CastleGreyscale/cuss.git"
+sha = "191cf64eae09a7a306bf17dea3eccf349b7a957f"  # v0.1.0
+package = true

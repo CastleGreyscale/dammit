@@ -33,7 +33,7 @@
       "@type": "SoftwareApplication",
       "name": "DAMMIT - Diffusion Audio Matching, Mixing & Indexing Toolkit",
       "applicationCategory": "MultimediaApplication",
-      "operatingSystem": "Linux",
+      "operatingSystem": "Linux, Windows",
       "license": "https://www.apache.org/licenses/LICENSE-2.0",
       "description": "Local-first sound pipeline: SFX library indexing and search, matching of AI-generated scratch audio to library sounds, diffusion audio generation and loudness-targeted mixing.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -112,7 +112,7 @@
         </div>
         <div class="hero-meta">
             <span>Free &amp; Apache-2.0</span>
-            <span>Linux · NVIDIA GPU</span>
+            <span>Linux &amp; Windows · NVIDIA GPU</span>
             <span>Built for 300k-file libraries</span>
             <span>No telemetry</span>
         </div>
@@ -450,14 +450,14 @@
         <div class="split-copy reveal">
             <div class="section-head">
                 <div class="eyebrow" data-n="08">Get started</div>
-                <h2>Three commands to your first search.</h2>
-                <p>Setup builds a Python 3.12 environment, installs PyTorch with CUDA, pins DiffSynth-Studio and builds the UI. Then add a library folder, hit <b>Scan</b> and <b>Embed</b>. <a href="https://github.com/CastleGreyscale/dammit#install-and-run" target="_blank" rel="noopener">Full install guide &rarr;</a></p>
+                <h2>One command to your first search.</h2>
+                <p>The installer brings its own Python and PyTorch, picks the right CUDA build for your driver, adds a <code>dammit</code> command and a menu entry, and checks your system. Then add a library folder, hit <b>Scan</b>, fetch CLAP and hit <b>Embed</b>. <a href="https://github.com/CastleGreyscale/dammit#install" target="_blank" rel="noopener">Full install guide &rarr;</a></p>
             </div>
             <dl class="reqs">
-                <div class="req"><dt>GPU</dt><dd>NVIDIA with CUDA<small>24 GB measured for diffusion</small></dd></div>
-                <div class="req"><dt>System</dt><dd>Linux<small>Python 3.12 venv, built by setup</small></dd></div>
+                <div class="req"><dt>GPU</dt><dd>NVIDIA with CUDA<small>for embedding and Generate; 24 GB measured for diffusion</small></dd></div>
+                <div class="req"><dt>System</dt><dd>Linux or Windows 10/11<small>native: no WSL, no admin</small></dd></div>
                 <div class="req"><dt>Index</dt><dd>~550 MB per 68k files<small>vectors + catalog, on fast local disk</small></dd></div>
-                <div class="req"><dt>Ports</dt><dd>8001 · 3001<small>beside FUK's 8000 · 3000</small></dd></div>
+                <div class="req"><dt>Port</dt><dd>8001<small>beside FUK's 8000, so both run at once</small></dd></div>
             </dl>
         </div>
 
@@ -465,17 +465,29 @@
             <div class="terminal">
                 <div class="window-bar">
                     <div class="window-dots"><i></i><i></i><i></i></div>
-                    <div class="window-title">bash</div>
-                    <button type="button" class="copy" data-copy="cmds">Copy</button>
+                    <div class="window-title">Linux &middot; bash</div>
+                    <button type="button" class="copy" data-copy="cmds-linux">Copy</button>
                 </div>
-<pre id="cmds"><span class="c"># clone</span>
-<span class="p">$ </span><span data-cmd>git clone https://github.com/CastleGreyscale/dammit &amp;&amp; cd dammit</span>
-<span class="c"># environment, PyTorch, DiffSynth, UI</span>
-<span class="p">$ </span><span data-cmd>./setup.sh</span>
-<span class="c"># backend :8001, UI :3001</span>
-<span class="p">$ </span><span data-cmd>./start.sh</span></pre>
+<pre id="cmds-linux"><span class="c"># install</span>
+<span class="p">$ </span><span data-cmd>curl -LsSf https://github.com/CastleGreyscale/dammit/releases/latest/download/install.sh | sh</span>
+<span class="c"># CLAP for Sound search (under 1 GB)</span>
+<span class="p">$ </span><span data-cmd>dammit models get clap</span>
+<span class="c"># launch: http://127.0.0.1:8001</span>
+<span class="p">$ </span><span data-cmd>dammit run</span></pre>
             </div>
-            <p class="fine" style="margin-top:1rem">Already running FUK? Set <code>models_root</code> to FUK's and DAMMIT loads the same DiffSynth weights.</p>
+            <div class="terminal" style="margin-top:1rem">
+                <div class="window-bar">
+                    <div class="window-dots"><i></i><i></i><i></i></div>
+                    <div class="window-title">Windows &middot; PowerShell</div>
+                    <button type="button" class="copy" data-copy="cmds-win">Copy</button>
+                </div>
+<pre id="cmds-win"><span class="c"># install</span>
+<span class="p">&gt; </span><span data-cmd>irm https://github.com/CastleGreyscale/dammit/releases/latest/download/install.ps1 | iex</span>
+<span class="c"># CLAP, then launch (in a new window)</span>
+<span class="p">&gt; </span><span data-cmd>dammit models get clap</span>
+<span class="p">&gt; </span><span data-cmd>dammit run</span></pre>
+            </div>
+            <p class="fine" style="margin-top:1rem">Already running FUK? Setup offers FUK's models folder, so shared weights are never downloaded twice, and Match finds FUK's renders on its own. Something not right? <code>dammit doctor</code> checks every layer and tells you the fix. Update any time with <code>dammit update</code>; your settings, index and models are kept.</p>
         </div>
     </div>
 </section>

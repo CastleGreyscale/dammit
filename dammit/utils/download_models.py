@@ -1,14 +1,21 @@
 """Download the models DAMMIT needs into <models_root>.
 
-M1 needs only CLAP. Weights land at <models_root>/<org>/<name>, the same
-layout DiffSynth and FUK use, so one models_root serves both projects.
+Weights land at <models_root>/<org>/<name>, the same layout DiffSynth and FUK
+use, so one models_root serves both projects. `dammit models get` is the
+front end; this module is the plumbing.
 
-    ./venv/bin/python -m dammit.utils.download_models            # CLAP from config
-    ./venv/bin/python -m dammit.utils.download_models laion/clap-htsat-unfused
+    ensure_model         CLAP (a transformers model, from Hugging Face)
+    download_component   one DiffSynth component: <model_id>/<pattern>, trying
+                         Hugging Face then ModelScope (or the reverse)
+    entry_targets        every component a models.json entry needs
+
+    python -m dammit.utils.download_models            # CLAP from config
+    python -m dammit.utils.download_models laion/clap-htsat-unfused
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -54,6 +61,75 @@ def _convert_bin_to_safetensors(target: Path, log=print) -> None:
     model = AutoModel.from_pretrained(str(target))
     model.save_pretrained(str(target), safe_serialization=True)
     (target / "pytorch_model.bin").unlink(missing_ok=True)
+
+
+# Neither hub carries everything: DiffSynth-Studio's repackages (Demucs,
+# LTX-2.5's post modules) are ModelScope-first, while Hugging Face is usually
+# far faster for what exists on both. So each component tries the preferred
+# hub and falls back to the other, as FUK's downloader does.
+SOURCES = ("huggingface", "modelscope")
+
+
+def entry_targets(entry: dict) -> list[tuple[str, str]]:
+    """(model_id, pattern) for every file a models.json entry loads — the same
+    parts registry.missing_components checks."""
+    primary = entry.get("model_id", "")
+    parts = list(entry.get("components", []))
+    for key in ("tokenizer", "processor"):
+        if entry.get(key):
+            parts.append(entry[key])
+    parts.extend(entry.get("extra_configs", {}).values())
+    return [(c.get("model_id", primary), c["pattern"]) for c in parts]
+
+
+def _remove_truncated(models_root: Path, model_id: str, pattern: str, log=print) -> None:
+    """The hub downloaders skip a file that already exists by name, so a shard
+    cut short by a full disk or a dropped connection was never replaced and
+    the model failed to load. Delete those so they download again."""
+    import glob
+
+    from cuss.weights import safetensors_problem
+
+    root = models_root / model_id
+    if not root.is_dir():
+        return
+    expanded = "*" if pattern in ("", "./") else (pattern + "*" if pattern.endswith("/") else pattern)
+    for rel in glob.glob(expanded, root_dir=str(root), recursive=True):
+        f = root / rel
+        if f.is_file() and f.suffix == ".safetensors" and (why := safetensors_problem(f)):
+            log(f"  ! {f.name} is {why}; deleting so it downloads again")
+            f.unlink()
+
+
+def download_component(model_id: str, pattern: str, *, models_root: Path,
+                       prefer: str = "huggingface", log=print) -> str | None:
+    """Fetch <models_root>/<model_id>/<pattern>. Returns the local path, or
+    None if every hub failed (reported, not raised: one unreachable file
+    shouldn't abandon a 40 GB download)."""
+    # DiffSynth reads the base path when a ModelConfig is built.
+    os.environ["DIFFSYNTH_MODEL_BASE_PATH"] = str(models_root)
+    from diffsynth.core import ModelConfig
+
+    _remove_truncated(models_root, model_id, pattern, log)
+    order = [prefer] + [s for s in SOURCES if s != prefer]
+    errors = {}
+    for source in order:
+        try:
+            config = ModelConfig(model_id=model_id, origin_file_pattern=pattern,
+                                 download_source=source, skip_download=False)
+            config.download_if_necessary()
+            if not config.path:   # the hub resolved but matched no files
+                raise FileNotFoundError(f"{source} matched no files for {pattern!r}")
+            return config.path
+        except KeyboardInterrupt:
+            raise
+        except Exception as e:  # noqa: BLE001 — try the other hub, then report
+            errors[source] = f"{type(e).__name__}: {e}"
+            if len(errors) < len(order):
+                log(f"  ! {source} failed ({type(e).__name__}); trying the other hub")
+    for source, err in errors.items():
+        log(f"  ✗ {model_id}/{pattern} — {source}: {err[:160]}")
+    return None
 
 
 def main(argv: list[str]) -> int:
