@@ -3,6 +3,11 @@
 All notable changes to DAMMIT. Releases are tagged `vX.Y.Z`; the release workflow
 publishes the section for that version as the GitHub release notes.
 
+## [0.1.1] - 2026-12-07
+
+### Fixed
+- **Windows installer:** a failure no longer closes the PowerShell window. Run with `irm | iex`, the installer used to `exit` on any error, which closed the window before the message could be read. The error, the failing step and a log path (`%TEMP%\dammit-install.log`) now stay on screen. uv's own installer runs separately so it can't close the window either, and the NVIDIA driver check can't trip Windows PowerShell 5.1 any more.
+
 ## [0.1.0] - 2026-12-07
 
 First tagged release. The headline is installing in one command on Linux and Windows,
