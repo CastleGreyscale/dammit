@@ -32,6 +32,25 @@ jobs:
       - name: "Vendor trees (stdlib only: fetches cuss itself)"
         run: uv run --no-project --python 3.12 python -m dammit.cli vendor sync
 
+      - name: "Installer: parses, and keeps the window on errors under irm | iex"
+        # `exit` inside a script run through `irm | iex` closes the user's
+        # PowerShell window, hiding the error. Run the real installer that way
+        # in both Windows PowerShell 5.1 and PowerShell 7 with a bad setting
+        # (fails fast, no downloads): the session must survive and say why.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $errs = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/install/install.ps1", [ref]$null, [ref]$errs)
+          if ($errs) { $errs | ForEach-Object { Write-Host $_ }; exit 1 }
+          $env:DAMMIT_CUDA = 'bogus'
+          foreach ($ps in 'powershell', 'pwsh') {
+            $out = & $ps -NoProfile -Command "Get-Content install/install.ps1 -Raw | Invoke-Expression; 'SESSION-SURVIVED'" 2>&1 | Out-String
+            Write-Host "--- $ps"; Write-Host $out
+            if ($out -notmatch 'SESSION-SURVIVED') { throw "$ps : the installer ended the session" }
+            if ($out -notmatch 'install failed: DAMMIT_CUDA must be') { throw "$ps : no failure message" }
+          }
+
       - name: Environment
         run: uv sync --frozen --extra cu132 --extra dev
 
