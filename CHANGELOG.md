@@ -3,6 +3,11 @@
 All notable changes to DAMMIT. Releases are tagged `vX.Y.Z`; the release workflow
 publishes the section for that version as the GitHub release notes.
 
+## [0.1.2] - 2026-12-07
+
+### Fixed
+- **Windows launcher:** `dammit` now runs `python -m dammit.cli` instead of the generated `dammit.exe`, which Windows Smart App Control blocked ("blocked by device settings").
+
 ## [0.1.1] - 2026-12-07
 
 ### Fixed

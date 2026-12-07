@@ -125,8 +125,10 @@ $Launcher = Join-Path $BinDir 'dammit.cmd'
 rem Written by the DAMMIT installer. Points at the current version; updates rewrite it.
 rem PYTHONUTF8: DAMMIT's JSON configs and library metadata are UTF-8; without UTF-8 mode
 rem Windows Python reads them as cp1252 and the UI shows mojibake.
+rem python -m, not the venv's dammit.exe: Windows Smart App Control can block that
+rem generated launcher (it's unique to each install, so it has no reputation).
 set PYTHONUTF8=1
-"$Dest\.venv\Scripts\dammit.exe" %*
+"$Dest\.venv\Scripts\python.exe" -m dammit.cli %*
 "@ | Set-Content -Encoding ASCII $Launcher
 Set-Content -Path (Join-Path $Root 'current') -Value $Version
 
