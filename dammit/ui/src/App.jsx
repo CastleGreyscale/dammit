@@ -22,6 +22,20 @@ import { listJobs } from './utils/api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useLocalStorage('dammit_active_tab', 'library');
+  // FUK's "Send to DAMMIT" opens /?send=<path of a FUK render>: show Match with
+  // that clip ready. Read once, then dropped from the URL so a reload doesn't
+  // send it again.
+  const [incoming, setIncoming] = useState(() => {
+    try {
+      const path = new URLSearchParams(window.location.search).get('send');
+      if (path) {
+        window.history.replaceState(null, '', window.location.pathname);
+        return path;
+      }
+    } catch (_) { /* no URL API: nothing sent */ }
+    return null;
+  });
+  useEffect(() => { if (incoming) setActiveTab('match'); }, [incoming, setActiveTab]);
   const [status, setStatus] = useState(null);
   const [serverError, setServerError] = useState(null);
   const [consoleOpen, setConsoleOpen] = useState(false);
@@ -141,7 +155,8 @@ export default function App() {
             startExport={startExport}
           />
         ) : activeTab === 'match' ? (
-          <MatchTab matchJob={matchJob} startJob={startMatchJob} onError={setServerError} />
+          <MatchTab matchJob={matchJob} startJob={startMatchJob} onError={setServerError}
+            incoming={incoming} onIncomingDone={() => setIncoming(null)} />
         ) : activeTab === 'mix' ? (
           <MixTab mixJob={mixJob} startJob={startMixJob} onError={setServerError} />
         ) : activeTab === 'generate' ? (

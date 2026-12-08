@@ -6,6 +6,7 @@ import { apiFetch } from './api';
 const j = (method, body) => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const getSources = () => apiFetch('/match/sources');
+export const findSource = (path) => apiFetch(`/match/sources/find?path=${encodeURIComponent(path)}`);
 export const analyze = (req) => apiFetch('/match/analyze', j('POST', req));
 export const listSessions = () => apiFetch('/match/sessions');
 export const getSession = (sid) => apiFetch(`/match/sessions/${sid}`);

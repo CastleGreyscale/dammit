@@ -28,7 +28,9 @@ const TARGET_LABELS = {
 
 const DEFAULTS = {
   gains: { dialogue: 0, effects: 0 }, mutes: [], duck: 0, target: 'streaming', ceiling: -1,
-  video: true, codec: 'aac', writeBack: false,
+  // On by default: a FUK render's mix lands beside it (<stem>_dammit.*), where
+  // FUK's history shows it. Only ever adds files; never touches FUK's own.
+  video: true, codec: 'aac', writeBack: true,
 };
 
 function Meter({ label, m }) {

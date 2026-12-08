@@ -9,7 +9,7 @@ A living document: amend it in place when the design changes.
 
 | Module | Job |
 |---|---|
-| `core/match/media.py` | Loads audio/video to 48 kHz float (video through PyAV) and lists AV generations under `match.source_roots`, preferring FUK's `generated.wav` sidecars and skipping silent videos. Also reads the FUK prompt from `metadata.json`. |
+| `core/match/media.py` | Loads audio/video to 48 kHz float (video through PyAV) and lists AV generations under the source roots: FUK's render folders (its cache and recently opened projects' caches, which FUK publishes in `cuss.toml`) plus any `match.source_roots`. Prefers FUK's `generated.wav` sidecars. Also reads the FUK prompt from `metadata.json`. |
 | `core/match/separate.py` | HTDemucs (DiffSynth's copy): vocals → dialogue, drums+bass+other → effects, de-normalised so dialogue + effects = mix. |
 | `core/match/events.py` | Energy segmentation with hysteresis, split at strong onsets, onsets pulled back to the attack. |
 | `core/match/matcher.py` | CLAP event embeddings → window-level index search, UCS zero-shot hints, text re-match fused with audio similarity. |
@@ -17,6 +17,10 @@ A living document: amend it in place when the design changes.
 | `core/match/session.py` | One folder per session: `session.json` plus 48 kHz float stems and renders. |
 | `core/match/service.py` | Analyse, decide, re-match, add or delete events, render. Generate mode calls the LTX runner. |
 | `ui/match_endpoints.py` | Routes. Analyse and render are GPU jobs; edits are synchronous. |
+
+## From FUK
+
+FUK's **Send to DAMMIT** (on a clip with audio in FUK's history) opens DAMMIT at `/?send=<path>`. The Match tab shows the clip, ready to analyse. DAMMIT only accepts a path that's among the sources it already lists (`GET /api/match/sources/find`), so a client path can't make it read anything else. The mix comes back the other way: with **Also save next to the FUK generation** on (the default), the export writes `generated_dammit.wav` and `.mp4` beside the clip, and FUK's history plays it.
 
 ## Decisions per event
 
