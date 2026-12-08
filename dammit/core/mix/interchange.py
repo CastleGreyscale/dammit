@@ -1,4 +1,4 @@
-"""Hand a match render to a sound editor: AAF (embedded audio) and EDL.
+"""Hand a match render to a sound editor as an AAF, with the audio embedded.
 
 AAF is what Pro Tools and Resolve/Fairlight import: one file holding every
 clip, laid out on tracks the way DAMMIT built the render, so the editor can
@@ -22,10 +22,9 @@ Audio is embedded as 24-bit 48 kHz, one mono channel per AAF track (the
 Avid layout: a stereo clip is a left and a right track). The timeline runs at
 48 kHz, so every position is sample-accurate.
 
-The EDL (CMX 3600) is a cut list of the library sounds and the bed, pointing
-at the original library files (file name and path in the standard comments)
-at the source video's frame rate. Positions round to frames; levels, fades,
-handles and generated takes are only in the AAF.
+(An EDL was tried and dropped: it can't carry audio, so it only conforms
+where the editor already has the same library in their media pool, and the
+AAF covers everything it would.)
 """
 
 from __future__ import annotations
@@ -68,7 +67,7 @@ def _render(session: dict[str, Any], n: int | None) -> dict[str, Any]:
     if rec is None:
         raise InterchangeError("No render to export: render the match first.")
     if not rec.get("parts"):
-        raise InterchangeError(f"Render {rec['n']} was made before AAF/EDL export existed: "
+        raise InterchangeError(f"Render {rec['n']} was made before AAF export existed: "
                                "render it again in the Match tab, then export.")
     return rec
 
@@ -189,71 +188,3 @@ def write_aaf(tracks: list[tuple[str, list[Clip]]], path: Path, title: str, sr: 
                     f"{name} {k + 1}" if channels > 2 else name)
     tmp_path.replace(path)
     return {"tracks": [name for name, _ in tracks], "clips": n_clips}
-
-
-# ── EDL ──────────────────────────────────────────────────────────────────────
-
-def _tc(seconds: float, fps: int) -> str:
-    f = max(0, int(round(seconds * fps)))
-    return f"{f // (3600 * fps):02d}:{f // (60 * fps) % 60:02d}:{f // fps % 60:02d}:{f % fps:02d}"
-
-
-def write_edl(session: dict[str, Any], render: int | None, path: Path, *, title: str,
-              fps: float, file_path: Callable[[int], str | None],
-              file_duration: Callable[[int], float | None]) -> dict:
-    """CMX 3600 cut list of the render's library sounds (A1/A2) and bed (A3)."""
-    rec = _render(session, render)
-    rate = max(1, int(round(fps)))
-    events = session.get("events", [])
-    gen_ids = {g["event"] for g in rec.get("generated") or []}
-
-    items = []      # (track, record in s, record out s, source in s, file_id, note)
-    swaps = []
-    for p in rec.get("placements") or []:
-        ev = events[p["event"]] if p["event"] < len(events) else {}
-        if ev.get("id") in gen_ids:
-            continue
-        swaps.append(p)
-    lanes: list[list[dict]] = []
-    for p in sorted(swaps, key=lambda p: p["offset"]):
-        lane = next((ln for ln in lanes if ln[-1]["offset"] + ln[-1]["length"] <= p["offset"] + 1e-9), None)
-        (lanes.append([p]) if lane is None else lane.append(p))
-    for i, lane in enumerate(lanes[:2]):
-        for p in lane:
-            items.append(("A" if i == 0 else "A2", p["offset"], p["offset"] + p["length"],
-                          p["cand_start"], p["file_id"], f"GAIN {p['gain_db']:+.1f} dB"))
-    dropped = sum(len(ln) for ln in lanes[2:])
-
-    bed, bed_d = rec.get("bed") or {}, rec.get("bed_decision") or {}
-    if bed.get("file_id") is not None:
-        total = float(session.get("duration") or 0)
-        start = float(bed_d.get("match_t", 0.0))
-        dur = file_duration(bed["file_id"])
-        span = (dur - start) if dur and dur > start else total
-        t = 0.0
-        while t < total - 1e-6:                    # the loop's seams become cuts
-            seg = min(span, total - t)
-            items.append(("A3", t, t + seg, start, bed["file_id"], f"BED, GAIN {bed.get('gain_db', 0):+.1f} dB"))
-            t += seg
-            if span <= 0:
-                break
-
-    lines = [f"TITLE: {title}", "FCM: NON-DROP FRAME", ""]
-    for num, (track, r_in, r_out, s_in, fid, note) in enumerate(
-            sorted(items, key=lambda x: (x[1], x[0])), 1):
-        src = file_path(fid) or f"library file {fid}"
-        lines.append(f"{num:03d}  AX       {track:<5} C        "
-                     f"{_tc(s_in, rate)} {_tc(s_in + (r_out - r_in), rate)} {_tc(r_in, rate)} {_tc(r_out, rate)}")
-        lines.append(f"* FROM CLIP NAME: {Path(src).name}")
-        lines.append(f"* SOURCE FILE: {src}")
-        lines.append(f"* DAMMIT: {note}")
-        lines.append("")
-    if gen_ids:
-        lines.append("* NOTE: generated takes are in the AAF only.")
-    if dropped:
-        lines.append(f"* NOTE: {dropped} overlapping library sound(s) need more than two tracks: "
-                     "they're in the AAF only.")
-    tmp = Path(path).with_name(f".{Path(path).name}.dammit-part")
-    tmp.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
-    tmp.replace(path)
-    return {"events": len(items), "fps": rate}

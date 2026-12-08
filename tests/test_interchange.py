@@ -1,26 +1,19 @@
-"""AAF / EDL export of a match render (core/mix/interchange.py).
+"""AAF export of a match render (core/mix/interchange.py).
 
 Runs the real MatchService.render on a synthetic session (a fake library and
 a fake generator, so no GPU, models or index), then checks that the AAF's
-tracks sum back to the render, that its file reads back with the expected
-layout, and that the EDL is well formed.
+tracks sum back to the render and that its file reads back with the
+expected layout.
 """
 
 from __future__ import annotations
-
-import re
 
 import numpy as np
 import pytest
 
 from dammit.core.match.service import MatchService
 from dammit.core.match.session import SessionStore
-from dammit.core.mix.interchange import (
-    InterchangeError,
-    render_tracks,
-    write_aaf,
-    write_edl,
-)
+from dammit.core.mix.interchange import InterchangeError, render_tracks, write_aaf
 from dammit.core.task import TaskContext
 
 SR = 48000
@@ -153,19 +146,6 @@ def test_aaf_file_reads_back(tmp_path):
         assert type(comps[0]).__name__ == "Filler" and comps[0].length == swap.start
         assert comps[1].start == swap.offset and comps[1].length == swap.length
         assert len(list(f.content.essencedata)) == 2 * info["clips"]   # L + R per clip, embedded
-
-
-def test_edl_lists_library_sounds_and_bed(tmp_path):
-    _svc, session, _load = _session_and_render(tmp_path, generate=False)
-    info = write_edl(session, None, tmp_path / "edit.edl", title="DAMMIT test", fps=24,
-                     file_path=lambda fid: f"/lib/BOOM/file{fid}.wav", file_duration=lambda fid: 20.0)
-    text = (tmp_path / "edit.edl").read_text()
-    events = re.findall(r"^(\d{3})  AX\s+(A\d?)\s+C\s+(\S+) (\S+) (\S+) (\S+)$", text, re.MULTILINE)
-    assert info["events"] == len(events) == 3            # two library sounds + the bed
-    assert {e[1] for e in events} == {"A", "A3"}
-    assert "* SOURCE FILE: /lib/BOOM/file1.wav" in text and "* FROM CLIP NAME: file3.wav" in text
-    bed = next(e for e in events if e[1] == "A3")
-    assert bed[4] == "00:00:00:00" and bed[2] == "00:00:01:00"    # record 0, source in at 1 s
 
 
 def test_old_renders_say_render_again(tmp_path):

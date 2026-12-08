@@ -6,9 +6,7 @@ publishes the section for that version as the GitHub release notes.
 ## [Unreleased]
 
 ### Added
-- **AAF and EDL export for sound editors.** The Mix tab can add `edit.aaf` and `edit.edl` to an export.
-  - The AAF opens in Pro Tools and Resolve/Fairlight with the render laid out as an editable session: dialogue, the original effects, the bed, every library sound as its own clip with handles, and generated takes. Audio is embedded, so it's one file to hand off.
-  - The EDL is a CMX 3600 cut list of the library sounds and bed, pointing at your library files.
+- **AAF export for sound editors.** The Mix tab can add `edit.aaf` to an export. It opens in Pro Tools and Resolve/Fairlight with the render laid out as an editable session: dialogue, the original effects, the bed, every library sound as its own clip with handles, and generated takes. Audio is embedded, so it's one file to hand off.
 - Renders keep their layers (original, bed, generated) and how each library sound was read, which the AAF needs. Older renders: render again to export them.
 
 ## [0.1.2] - 2026-12-07

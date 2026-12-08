@@ -28,7 +28,7 @@ const TARGET_LABELS = {
 
 const DEFAULTS = {
   gains: { dialogue: 0, effects: 0 }, mutes: [], duck: 0, target: 'streaming', ceiling: -1,
-  video: true, codec: 'aac', writeBack: false, aaf: false, edl: false,
+  video: true, codec: 'aac', writeBack: false, aaf: false,
 };
 
 function Meter({ label, m }) {
@@ -100,7 +100,6 @@ export default function MixTab({ mixJob, startJob, onError }) {
     video_codec: st.codec,
     write_to_source: !!st.writeBack,
     aaf: !!st.aaf && !!effRender,
-    edl: !!st.edl && !!effRender,
   }));
 
   const stems = full?.separated ? ['dialogue', 'effects'] : ['effects'];
@@ -202,11 +201,7 @@ export default function MixTab({ mixJob, startJob, onError }) {
                   <input type="checkbox" disabled={!effRender} checked={!!st.aaf && !!effRender} onChange={(e) => set({ aaf: e.target.checked })} />
                   AAF for Pro Tools / Resolve
                 </label>
-                <label className="dm-row dm-small dm-check"
-                  title={effRender ? 'edit.edl: CMX 3600 cut list of the library sounds and the bed, pointing at your library files' : 'Needs a Match render'}>
-                  <input type="checkbox" disabled={!effRender} checked={!!st.edl && !!effRender} onChange={(e) => set({ edl: e.target.checked })} />
-                  EDL cut list
-                </label>
+
               </div>
               <button className="dm-btn dm-btn-primary dm-gen-go" disabled={mixJob.running} onClick={runExport}>
                 <Sparkles size={14} /> {mixJob.running ? (mixJob.job?.phase || 'exporting…') : 'Export'}

@@ -14,7 +14,7 @@ from dammit.core.mix.service import MixService
 from dammit.ui.jobs import JobConflict, JobManager
 
 _MEDIA = {".wav": "audio/wav", ".mp4": "video/mp4", ".mov": "video/quicktime",
-          ".aaf": "application/octet-stream", ".edl": "text/plain; charset=utf-8"}
+          ".aaf": "application/octet-stream"}
 
 
 class ExportRequest(BaseModel):
@@ -25,7 +25,6 @@ class ExportRequest(BaseModel):
     video_codec: str = "aac"
     write_to_source: bool = False
     aaf: bool = False                    # edit.aaf: the render as a session (Pro Tools, Resolve)
-    edl: bool = False                    # edit.edl: CMX 3600 cut list of the library sounds
 
 
 def setup_mix_routes(app: FastAPI, *, service: MixService, jobs: JobManager, log) -> None:
