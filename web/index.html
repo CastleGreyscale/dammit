@@ -9,7 +9,7 @@
     <title>DAMMIT - Diffusion Audio Matching, Mixing &amp; Indexing Toolkit | Local AI Sound Pipeline</title>
     <meta name="title" content="DAMMIT - Diffusion Audio Matching, Mixing & Indexing Toolkit | Local AI Sound Pipeline">
     <meta name="description" content="Local-first sound pipeline for AI video. Index a large SFX library, match the scratch audio of an AV generation to real library sounds, vary them with diffusion, and mix to a loudness target back onto the picture.">
-    <meta name="keywords" content="sound effects library, SFX search, UCS, CLAP, audio matching, AI video sound, LTX-2.5 audio, ACE-Step, loudness, BS.1770, EBU R128, local AI, FUK">
+    <meta name="keywords" content="sound effects library, SFX search, UCS, CLAP, audio matching, AI video sound, LTX-2.5 audio, ACE-Step, loudness, BS.1770, EBU R128, AAF, Pro Tools, DaVinci Resolve, Fairlight, local AI, FUK">
     <meta name="author" content="Brad Larson">
     <meta name="robots" content="index, follow">
     <!-- TODO: confirm the domain before deploying (canonical + og:url) -->
@@ -100,7 +100,7 @@
 <!-- ================================================================== Hero -->
 <section class="hero">
     <div class="wrap hero-inner">
-        <a class="pill" href="#mix"><b>NEW</b> Mix: loudness targets and video mux</a>
+        <a class="pill" href="#pipeline"><b>NEW</b> Send from FUK, hand off as AAF</a>
         <h1>AI scratch audio, <em>swapped for real sound.</em></h1>
         <p class="hero-sub">DAMMIT indexes your sound-effects library, splits the scratch track of an AI video into sound events, and finds the library sound for each one. Swap it in or vary it with diffusion, then mix to a loudness target and put it back on the picture. All on your own GPU.</p>
         <div class="hero-cta">
@@ -236,7 +236,8 @@
             <ul class="ticks">
                 <li><span><b>A meter you can check.</b> The standard's reference tones read −3.01, 0.00 and −20.00 LUFS, and the test suite keeps it that way.</span></li>
                 <li><span><b>Video is copied, never re-encoded.</b> The new track is fitted to the picture's length. Every video packet stays bit-identical.</span></li>
-                <li><span><b>Back beside the FUK clip.</b> Optionally writes <code>generated_dammit.mp4</code> next to the source. It never overwrites FUK's files.</span></li>
+                <li><span><b>Back beside the FUK clip.</b> Writes <code>generated_dammit.mp4</code> next to the source, where FUK's gallery plays it. It never overwrites FUK's files.</span></li>
+                <li><span><b>Hand off as AAF.</b> Add <code>edit.aaf</code> to the export and your sound editor opens the edit itself in Pro Tools or Resolve: every library sound on its own clip, with handles.</span></li>
             </ul>
             <p class="fine" style="margin-top:1rem">The demo runs DAMMIT's meter and limiter, ported to JavaScript, on the render from above. <a href="https://github.com/CastleGreyscale/dammit/blob/main/docs/MIXING.md" target="_blank" rel="noopener">Mixing and export &rarr;</a></p>
         </div>
@@ -339,8 +340,8 @@
         <div class="cards">
             <a class="card reveal" href="https://fuk-ai.io/" target="_blank" rel="noopener">
                 <div class="card-icon fuk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8"/><path d="M12 18v4"/><path d="m10 9 5 2-5 2z"/></svg></div>
-                <h3>FUK generations <span class="tag sister">Sister</span></h3>
-                <p>Lists every FUK LTX-2.5 clip with sound, reads its prompt from the sidecar to find the bed, and writes the finished track back beside it.</p>
+                <h3>Send from FUK <span class="tag sister">Sister</span></h3>
+                <p>Hit <b>DAMMIT</b> on any FUK clip with sound and it opens in Match, prompt and all. Renders inside FUK projects are listed on their own. The mix comes back beside the clip, and FUK's gallery flips between the original and DAMMIT's mix.</p>
                 <span class="more fuk">fuk-ai.io &#8599;</span>
             </a>
             <div class="card reveal">
@@ -355,8 +356,8 @@
             </div>
             <div class="card reveal">
                 <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="4" rx="1"/><rect x="6" y="11" width="12" height="4" rx="1"/><rect x="4" y="17" width="9" height="4" rx="1"/></svg></div>
-                <h3>AAF / EDL <span class="tag next">Next</span></h3>
-                <p>Per-event clips you can keep editing in the DAW. Today's stems are flattened, but stay in sync.</p>
+                <h3>AAF handoff <span class="tag live">Available</span></h3>
+                <p>The render as an editable session for Pro Tools or Resolve: dialogue, original effects, the bed, each library sound as its own clip with handles, and generated takes. Audio is embedded, so it's one file to send.</p>
             </div>
         </div>
     </div>
@@ -388,7 +389,7 @@
             </div>
             <div class="principle reveal">
                 <h3>Sisters, not a fork</h3>
-                <p>Same conventions, pinned vendors and models folder as FUK. Separate servers and ports, so both run at once.</p>
+                <p>Same conventions, pinned vendors and models folder as FUK. Separate servers and ports, so both run at once, and one click sends a clip across.</p>
             </div>
             <div class="principle reveal">
                 <h3>Honest about limits</h3>
@@ -420,6 +421,7 @@
                 <h3>Now</h3>
                 <ul>
                     <li>Refining on real projects</li>
+                    <li>Testing the AAF in Pro Tools</li>
                     <li>Search for "distant X" and sparse categories</li>
                     <li>Pruning stale index shards</li>
                 </ul>
@@ -428,7 +430,6 @@
                 <h3>Next</h3>
                 <ul>
                     <li>Dialogue / music / effects separation</li>
-                    <li>AAF / EDL export with per-event clips</li>
                     <li>Detection for dense, continuous sound</li>
                 </ul>
             </div>
