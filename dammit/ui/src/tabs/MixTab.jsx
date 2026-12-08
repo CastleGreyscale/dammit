@@ -30,7 +30,7 @@ const DEFAULTS = {
   gains: { dialogue: 0, effects: 0 }, mutes: [], duck: 0, target: 'streaming', ceiling: -1,
   // On by default: a FUK render's mix lands beside it (<stem>_dammit.*), where
   // FUK's history shows it. Only ever adds files; never touches FUK's own.
-  video: true, codec: 'aac', writeBack: true,
+  video: true, codec: 'aac', writeBack: true, aaf: false,
 };
 
 function Meter({ label, m }) {
@@ -101,6 +101,7 @@ export default function MixTab({ mixJob, startJob, onError }) {
     video: !!st.video && !!session?.has_video,
     video_codec: st.codec,
     write_to_source: !!st.writeBack,
+    aaf: !!st.aaf && !!effRender,
   }));
 
   const stems = full?.separated ? ['dialogue', 'effects'] : ['effects'];
@@ -197,6 +198,12 @@ export default function MixTab({ mixJob, startJob, onError }) {
                     Also save next to the FUK generation
                   </label>
                 )}
+                <label className="dm-row dm-small dm-check"
+                  title={effRender ? 'edit.aaf: every clip of this render on its own track, audio embedded, at the render\'s levels (before this tab\'s mix). Opens in Pro Tools and Resolve/Fairlight.' : 'Needs a Match render'}>
+                  <input type="checkbox" disabled={!effRender} checked={!!st.aaf && !!effRender} onChange={(e) => set({ aaf: e.target.checked })} />
+                  AAF for Pro Tools / Resolve
+                </label>
+
               </div>
               <button className="dm-btn dm-btn-primary dm-gen-go" disabled={mixJob.running} onClick={runExport}>
                 <Sparkles size={14} /> {mixJob.running ? (mixJob.job?.phase || 'exporting…') : 'Export'}

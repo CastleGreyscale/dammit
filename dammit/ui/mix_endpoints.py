@@ -13,7 +13,8 @@ from dammit.core.mix.mixer import TARGETS
 from dammit.core.mix.service import MixService
 from dammit.ui.jobs import JobConflict, JobManager
 
-_MEDIA = {".wav": "audio/wav", ".mp4": "video/mp4", ".mov": "video/quicktime"}
+_MEDIA = {".wav": "audio/wav", ".mp4": "video/mp4", ".mov": "video/quicktime",
+          ".aaf": "application/octet-stream"}
 
 
 class ExportRequest(BaseModel):
@@ -23,6 +24,7 @@ class ExportRequest(BaseModel):
     video: bool = True
     video_codec: str = "aac"
     write_to_source: bool = False
+    aaf: bool = False                    # edit.aaf: the render as a session (Pro Tools, Resolve)
 
 
 def setup_mix_routes(app: FastAPI, *, service: MixService, jobs: JobManager, log) -> None:

@@ -45,6 +45,11 @@ class Placement:
     length: float
     gain_db: float
     align_ms: float
+    # How the candidate was read, so the AAF export rebuilds the placed audio
+    # sample for sample (the same read gives the same resampled samples).
+    read_start: float = 0.0    # load_candidate start
+    read_dur: float = 0.0      # load_candidate duration
+    read_offset: int = 0       # first placed sample within that read
 
 
 def attack_time(x: np.ndarray, sr: int) -> float:
@@ -174,9 +179,13 @@ def render_bed(effects: np.ndarray, sr: int, bed: dict[str, Any], events: list[d
 
 def render_swaps(effects: np.ndarray, sr: int, events: list[dict[str, Any]],
                  load_candidate: Callable[[int, float, float], np.ndarray],
-                 tail_s: float = 1.5, level_ref: np.ndarray | None = None) -> tuple[np.ndarray, list[Placement]]:
+                 tail_s: float = 1.5, level_ref: np.ndarray | None = None,
+                 parts: dict[str, np.ndarray] | None = None) -> tuple[np.ndarray, list[Placement]]:
     """New effects stem with swapped events. ``load_candidate(file_id, start_s, dur_s)``
-    returns [channels, samples] at ``sr``."""
+    returns [channels, samples] at ``sr``. ``parts``, when given, receives the
+    two layers the stem is made of: ``ducked`` (the original effects, ducked
+    under each replace) and ``layers`` (the placed library sounds), which the
+    AAF export keeps apart."""
     out = effects.copy()
     ref_fx = effects if level_ref is None else level_ref
     ch, total = out.shape
@@ -227,5 +236,50 @@ def render_swaps(effects: np.ndarray, sr: int, events: list[dict[str, Any]],
             duck[a0:a0 + n] = np.minimum(duck[a0:a0 + n], 1 - dz)
         placements.append(Placement(event=i, file_id=int(d["file_id"]), offset=a0 / sr,
                                     cand_start=match_t - pre + cand_start, length=n / sr,
-                                    gain_db=round(gain_db, 2), align_ms=round(shift * 1000, 1)))
-    return out * duck[None, :] + layers, placements
+                                    gain_db=round(gain_db, 2), align_ms=round(shift * 1000, 1),
+                                    read_start=match_t - pre, read_dur=pre + 10.0,
+                                    read_offset=int(cand_start * sr)))
+    ducked = out * duck[None, :]
+    if parts is not None:
+        parts["ducked"], parts["layers"] = ducked, layers
+    return ducked + layers, placements
+
+
+def mute_curve(n: int, sr: int) -> np.ndarray:
+    """Gain over a muted event's span: a 10 ms fade down, a 50 ms fade up."""
+    return 1 - _fade(n, int(0.01 * sr), int(0.05 * sr))
+
+
+def placement_audio(p: dict[str, Any], load_candidate: Callable[[int, float, float], np.ndarray],
+                    channels: int, sr: int, handle_s: float = 1.0) -> tuple[np.ndarray, int, int]:
+    """One placed library sound, rebuilt the way render_swaps placed it (its
+    level-matched gain and fades), plus handles either side for re-editing in
+    a DAW. Returns ``(audio, pre, n)``: the placed region is
+    ``audio[:, pre:pre + n]``. Handles keep the gain but not the fades, so a
+    clip that's lengthened plays on at the same level."""
+    n = int(round(p["length"] * sr))
+    hs = int(round(handle_s * sr))
+    fid = int(p["file_id"])
+    if p.get("read_dur"):
+        # The render's own read, so the placed samples match exactly; the
+        # head handle comes from just before it.
+        main_read = load_candidate(fid, float(p["read_start"]), float(p["read_dur"]))
+        off = int(p["read_offset"])
+        before = min(hs - min(hs, off), int(max(0.0, float(p["read_start"])) * sr))
+        head = (load_candidate(fid, float(p["read_start"]) - before / sr, before / sr)[:, -before:]
+                if before > 0 else main_read[:, :0])
+        lo = max(0, off - hs)
+        if head.shape[0] != main_read.shape[0]:
+            head = np.repeat(head.mean(axis=0, keepdims=True), main_read.shape[0], axis=0)
+        seg = np.concatenate([head, main_read[:, lo:off + n + hs]], axis=1)
+        pre = head.shape[1] + (off - lo)
+    else:                       # placements from before read_* were recorded
+        pre_s = min(handle_s, max(0.0, float(p["cand_start"])))
+        seg = load_candidate(fid, float(p["cand_start"]) - pre_s, pre_s + p["length"] + handle_s)
+        pre = int(round(pre_s * sr))
+    if seg.shape[0] != channels:
+        seg = np.repeat(seg.mean(axis=0, keepdims=True), channels, axis=0)
+    main = max(0, min(n, seg.shape[1] - pre))
+    env = np.ones(seg.shape[1], np.float32)
+    env[pre:pre + main] = _fade(main, int(FADE_IN_S * sr), int(FADE_OUT_S * sr))
+    return (seg * (10 ** (float(p["gain_db"]) / 20)) * env[None, :]).astype(np.float32), pre, main

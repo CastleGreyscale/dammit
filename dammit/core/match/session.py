@@ -25,7 +25,7 @@ import numpy as np
 from dammit.core.engines.generations import GEN_ID_RE, GenerationStore
 from dammit.paths import DATA_DIR
 
-AUDIO_RE = re.compile(r"^(source|dialogue|effects|render-\d{1,4}-(mix|fx))$")
+AUDIO_RE = re.compile(r"^(source|dialogue|effects|render-\d{1,4}-(mix|fx|orig|bed|gen))$")
 
 
 def resolve_matches_dir(cfg: dict[str, Any]) -> Path:

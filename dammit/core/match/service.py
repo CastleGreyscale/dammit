@@ -26,7 +26,7 @@ from dammit.core.match.describe import DescribeError, Describer, video_for
 from dammit.core.match.events import detect_events
 from dammit.core.match.matcher import EventMatcher
 from dammit.core.match.media import SR, default_source_roots, list_sources, load_media
-from dammit.core.match.render import _fade, render_bed, render_swaps
+from dammit.core.match.render import mute_curve, render_bed, render_swaps
 from dammit.core.match.separate import Separator
 from dammit.core.match.session import SessionStore, resolve_matches_dir
 from dammit.core.task import TaskContext
@@ -397,21 +397,37 @@ class MatchService:
                     f"({bed_info.get('blend')}, levelled to {bed_info.get('level')})")
         else:
             layer, base = None, effects
+        parts: dict[str, np.ndarray] = {}
         fx, placements = render_swaps(base, SR, events, self._load_candidate, tail_s=tail,
-                                      level_ref=effects)
+                                      level_ref=effects, parts=parts)
+        # The stem's layers, kept apart for the AAF export (core/mix/interchange.py):
+        # orig + bed + library sounds + generated takes = fx, sample for sample.
+        layers = [parts["ducked"]] + ([layer] if layer is not None else [])
         if layer is not None:
             fx = fx + layer
+        mutes = []
         for ev in events:                                   # mute: drop the event outright
             if (ev.get("decision") or {}).get("mode") == "mute":
                 a, b = int(ev["start"] * SR), min(fx.shape[1], int(ev["end"] * SR))
                 if b > a:
-                    fx[:, a:b] *= (1 - _fade(b - a, int(0.01 * SR), int(0.05 * SR)))[None, :]
+                    g = mute_curve(b - a, SR)[None, :]
+                    for x in [fx, *layers]:
+                        x[:, a:b] *= g
+                    mutes.append([a / SR, b / SR])
         ctx.log(f"Placed {len(placements)} library sound(s)")
 
         generated = []
         gen_events = [ev for ev in events if (ev.get("decision") or {}).get("mode") == "generate"]
         if gen_events:
             generated = self._generate_events(fx, gen_events, ctx)
+        gen = None
+        if generated:                                       # a take replaces everything under it
+            gen = np.zeros_like(fx)
+            for g in generated:
+                a, m = int(round(g["start"] * SR)), int(round(g["length"] * SR))
+                gen[:, a:a + m] = fx[:, a:a + m]
+                for x in layers:
+                    x[:, a:a + m] = 0
 
         mix = dialogue + fx
         with self.store.lock(sid):
@@ -419,7 +435,13 @@ class MatchService:
             n = len(s.get("renders", [])) + 1
             self.store.write_audio(sid, f"render-{n}-fx", fx, SR)
             self.store.write_audio(sid, f"render-{n}-mix", mix, SR)
+            stems = {"orig": layers[0], "bed": layer, "gen": gen}
+            for name, x in stems.items():
+                if x is not None:
+                    self.store.write_audio(sid, f"render-{n}-{name}", x, SR)
             rec = {"n": n, "created_at": time.time(), "mix": f"render-{n}-mix", "fx": f"render-{n}-fx",
+                   "parts": {k: (f"render-{n}-{k}" if x is not None else None) for k, x in stems.items()},
+                   "mutes": mutes,
                    "placements": [p.__dict__ for p in placements], "generated": generated,
                    "bed": bed_info,
                    "peak": round(float(np.abs(mix).max()), 4),
@@ -466,7 +488,8 @@ class MatchService:
             m = min(take.shape[1], fx.shape[1] - a)
             fx[:, a:a + m] = take[:, :m]
             out.append({"event": ev["id"], "prompt": prompt, "seed": res.params.get("seed"),
-                        "strength": res.params.get("strength"), "crop": [round(c0, 3), round(c1, 3)]})
+                        "strength": res.params.get("strength"), "crop": [round(c0, 3), round(c1, 3)],
+                        "start": a / SR, "length": m / SR})
         return out
 
 
