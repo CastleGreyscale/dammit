@@ -54,6 +54,10 @@ dependencies = [
     # (media_io_ltx2), even for audio-only runs. FUK pins the same floor; M4
     # will also use it to mux audio back into video.
     "av>=14.0.0",
+
+    # AAF export for sound editors (core/mix/interchange.py): pure Python,
+    # MIT, no dependencies; what OpenTimelineIO's AAF adapter uses.
+    "pyaaf2>=1.7.1",
 ]
 
 [project.scripts]

@@ -11,7 +11,7 @@ DAMMIT is Apache-2.0 ([LICENSE](LICENSE)). This lists what it ships or downloads
 | [Inter](https://github.com/rsms/inter) via [@fontsource-variable/inter](https://fontsource.org/fonts/inter) | SIL OFL 1.1 | UI typeface, built into `dammit/ui/dist`. |
 | [UCS](https://universalcategorysystem.com) category table (`dammit/resources/ucs/`) | UCS terms | The official Universal Category System list, v8.2.1. See the UCS site for its terms. |
 
-Python packages are installed from PyPI and the PyTorch index under their own licences (`uv.lock` lists them).
+Python packages are installed from PyPI and the PyTorch index under their own licences (`uv.lock` lists them). AAF export uses [pyaaf2](https://github.com/markreidvfx/pyaaf2) (MIT).
 
 ## Model weights (downloaded on request, never bundled)
 

@@ -12,7 +12,8 @@ The Mix tab takes a match session's stems and produces two deliverables:
 | `core/mix/loudness.py` | BS.1770-4 integrated loudness (K-weighting via torchaudio `lfilter`, 400 ms / 75 % blocks, −70 LUFS absolute and −10 LU relative gates), 4× true peak, and a lookahead peak limiter. |
 | `core/mix/mixer.py` | Stem gain and mute → effects ducking under dialogue → sum → loudness gain → limiter, with loudness re-measured after limiting. |
 | `core/mix/mux.py` | Copies the video stream (no re-encode) and adds a new AAC (mp4) or PCM (mov) track, trimmed or padded to the picture's length. |
-| `core/mix/service.py` | Exports into `<session>/exports/<n>/`: `mix.wav` (24-bit), post-fader stems (float), the video, `export.json`. Optional write-back beside a FUK generation. |
+| `core/mix/service.py` | Exports into `<session>/exports/<n>/`: `mix.wav` (24-bit), post-fader stems (float), the video, `export.json`. Optionally `edit.aaf` / `edit.edl`, and a write-back beside a FUK generation. |
+| `core/mix/interchange.py` | AAF (embedded audio) and EDL (CMX 3600) of a Match render, for a sound editor. |
 | `ui/mix_endpoints.py` | Routes. An export is a job in the session's `match:<id>` slot. |
 
 ## Verified
@@ -25,6 +26,29 @@ The Mix tab takes a match session's stems and produces two deliverables:
   - The PCM round trip has correlation 1.0000.
   - It takes 0.07–0.17 s.
 
+## AAF and EDL for a sound editor
+
+Ticking **AAF for Pro Tools / Resolve** adds `edit.aaf`: the render as an editable session, so an editor can carry on from DAMMIT's edit instead of a flattened stem.
+
+| Track | What |
+|---|---|
+| Dialogue | The separated dialogue (when the session separated). |
+| FX original | The original effects as the render left them: ducked under each replace, muted events faded out. |
+| Bed | The swapped bed, crossfade-looped and levelled. |
+| Swaps 1…n | One clip per library sound at its placed position and level, with up to 1 s of handles either side. Overlapping sounds go to more tracks. |
+| Generated | LTX-2.5 takes, each replacing everything under it. |
+
+- **Format:** audio is embedded (24-bit 48 kHz), one mono channel per AAF track (the Avid layout: a stereo clip is a left and a right track), on a 48 kHz timeline, so positions are sample-accurate.
+- **Levels:** the tracks are at the render's levels, before this tab's stem gains, ducking and loudness. The AAF is the edit; the editor does the mix.
+- **Accuracy:** played together, the tracks sum to the render. The library sounds are rebuilt from their placements with the render's own reads. On a real session with 96 kHz BOOM files they matched to −108 dBFS.
+
+**EDL cut list** adds `edit.edl`: a CMX 3600 list of the library sounds (A, A2) and the bed (A3) at the source video's frame rate. Each event names the original library file in the standard `FROM CLIP NAME` / `SOURCE FILE` comments, for relinking.
+- Positions round to frames.
+- Levels, fades, handles and generated takes are only in the AAF.
+- A CMX audio EDL has room for two overlapping library sounds; more go to the AAF only, with a note.
+
+Renders made before this existed lack the separate stems the AAF needs. Render again in Match, then export.
+
 ## Write-back
 
 **Also save next to the FUK generation** writes `<stem>_dammit.wav` and `<stem>_dammit.mp4` beside the source (for example `generated_dammit.mp4`). It never overwrites FUK's own files, and it is off by default.
@@ -32,4 +56,3 @@ The Mix tab takes a match session's stems and produces two deliverables:
 ## Not yet
 
 - 5.1 and other multichannel exports: everything is stereo.
-- AAF/EDL export with per-event clips. Today's stems are flattened, though they stay on the source timeline, so they drop straight into a DAW at 0.
