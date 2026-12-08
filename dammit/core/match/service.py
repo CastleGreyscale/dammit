@@ -16,6 +16,7 @@ the event's timeline.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -51,11 +52,38 @@ class MatchService:
         return self.cfg.get("match", {})
 
     # ------------------------------------------------------------------ sources
+    def source_roots(self) -> list[str]:
+        """FUK's render folders (always), then any extra match.source_roots.
+
+        FUK's are always included so a FUK render is never missing just
+        because a config lists other folders (older configs listed FUK's
+        project-less cache by hand)."""
+        roots: list[str] = []
+        for r in default_source_roots() + list(self.mcfg.get("source_roots") or []):
+            key = str(Path(r).expanduser())
+            if key not in roots:
+                roots.append(key)
+        return roots
+
     def list_sources(self) -> list[dict[str, Any]]:
-        roots = self.mcfg.get("source_roots") or default_source_roots()
-        items = list_sources(roots)
+        items = list_sources(self.source_roots())
         self._sources = {s["id"]: s["path"] for s in items}
         return [{k: v for k, v in s.items() if k != "path"} for s in items]
+
+    def find_source(self, path: str) -> dict[str, Any] | None:
+        """The listed source for a FUK render ("Send to DAMMIT"), or None.
+
+        Only ever looks among the sources DAMMIT already lists from its
+        roots, never at the path itself, so a client path can't make DAMMIT
+        read anything else. FUK may send the clip's video or its
+        generated.wav sidecar: both mean the folder's source."""
+        want = Path(path).expanduser()
+        listed = self.list_sources()
+        for s in listed:
+            p = Path(self._sources[s["id"]])
+            if p == want or p.parent == want.parent:
+                return s
+        return None
 
     def _source_path(self, source: dict[str, Any]):
         kind = source.get("kind")
@@ -65,7 +93,6 @@ class MatchService:
             p = self._sources.get(source.get("id"))
             if p is None:
                 raise KeyError(f"AV source {source.get('id')}")
-            from pathlib import Path
             return Path(p), source.get("name") or Path(p).name
         if kind == "generation":
             p, label = resolve_path(source, self.library.catalog, self.generator.store)

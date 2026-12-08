@@ -51,7 +51,7 @@ BUILTIN_DEFAULTS: dict[str, Any] = {
         "text_length_penalty": 0.03,
     },
     "match": {
-        "source_roots": [],   # empty = FUK's cache, via cuss.toml (paths.fuk_cache_dir)
+        "source_roots": [],   # extra folders; FUK's render folders are always included (cuss.toml)
         "sessions_dir": "",
         "max_seconds": 300,
         "candidates": 8,

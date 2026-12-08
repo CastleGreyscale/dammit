@@ -91,3 +91,8 @@
 .dm-match-spotted { display: flex; flex-direction: column; gap: var(--spacing-xs); padding: var(--spacing-xs-sm) 0; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
 .dm-match-silent { margin-right: var(--spacing-xs-sm); }
 .dm-match-prompt .dm-icon { vertical-align: -1px; }
+
+/* A clip sent from FUK ("Send to DAMMIT"), ready to analyse */
+.dm-match-sent { border: 1px solid var(--color-primary-600); border-radius: var(--radius-md); padding: var(--spacing-xs-sm) var(--spacing-sm); background: var(--color-accent-dim); display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.dm-match-sent--error { border-color: var(--color-warning-500); background: rgba(245, 158, 11, 0.1); }
+.dm-match-sent-head { display: flex; align-items: center; justify-content: space-between; }

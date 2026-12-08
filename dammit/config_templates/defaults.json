@@ -39,7 +39,7 @@
 
   "match": {
     "source_roots": [],
-    "_source_roots_comment": "Folders scanned for AV generations to match: generated.wav sidecars (preferred) and videos. Silent videos are offered for their bed alone. FUK's metadata.json prompt is read when present. Empty = FUK's cache, found through the shared cuss.toml wherever FUK is installed.",
+    "_source_roots_comment": "Folders scanned for AV generations to match: generated.wav sidecars (preferred) and videos. Silent videos are offered for their bed alone. FUK's metadata.json prompt is read when present. FUK's renders are always included (its cache and the render folders of recently opened FUK projects, found through the shared cuss.toml); list extra folders here.",
     "sessions_dir": "",
     "max_seconds": 300,
     "candidates": 8,

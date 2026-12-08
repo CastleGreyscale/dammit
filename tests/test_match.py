@@ -209,6 +209,14 @@ def test_match_api(tmp_path, monkeypatch, library):
             assert "path" not in srcs["sources"][0]                  # never sent to the client
             assert srcs["describer"]["available"] is False            # refusing port, no crash
             sid_src = srcs["sources"][0]["id"]
+            # FUK's "Send to DAMMIT": the clip's video or its sidecar both find
+            # the listed source; a path outside the roots is refused, unread.
+            for sent in (av_root / "generated.mp4", av_root / "generated.wav"):
+                r = c.get("/api/match/sources/find", params={"path": str(sent)})
+                assert r.status_code == 200 and r.json()["id"] == sid_src, r.text
+                assert "path" not in r.json()
+            outside = tmp_path / "elsewhere" / "clip.mp4"
+            assert c.get("/api/match/sources/find", params={"path": str(outside)}).status_code == 404
             # no embeddings in this index: analysis must still work (no candidates)
             rec = wait(c, c.post("/api/match/analyze", json={"source": {"kind": "av", "id": sid_src}}).json()["job_id"])
             assert rec["status"] == "complete", rec["error"]
@@ -228,3 +236,23 @@ def test_match_api(tmp_path, monkeypatch, library):
         server.library.catalog.close()
         for mod in [m for m in sys.modules if m.startswith("dammit.")]:
             del sys.modules[mod]
+
+
+def test_fuk_render_folders_are_always_sources(tmp_path):
+    """FUK publishes its project-less cache and recently opened projects'
+    render folders in cuss.toml. They're Match sources even when the config
+    lists other folders (older configs listed FUK's cache by hand)."""
+    from cuss import config
+
+    from dammit.core.match.service import MatchService
+
+    proj = tmp_path / "proj" / "cache"
+    config.set("apps.fuk.cache_dir", str(tmp_path / "fukcache"))
+    config.set("apps.fuk.project_cache_dirs", [str(proj)])
+    try:
+        svc = MatchService.__new__(MatchService)
+        svc.cfg = {"match": {"source_roots": [str(tmp_path / "extra"), str(proj)]}}
+        assert svc.source_roots() == [str(tmp_path / "fukcache"), str(proj), str(tmp_path / "extra")]
+    finally:
+        config.set("apps.fuk.cache_dir", None)
+        config.set("apps.fuk.project_cache_dirs", None)

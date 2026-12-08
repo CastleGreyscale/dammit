@@ -33,10 +33,12 @@ VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 
 
 def default_source_roots() -> list[str]:
-    """FUK's project-less cache, wherever this machine's FUK keeps it."""
-    from dammit.paths import fuk_cache_dir
+    """Where FUK's renders are, wherever this machine's FUK keeps them: its
+    project-less cache plus the render folders of recently opened projects
+    (both published by FUK in cuss.toml)."""
+    from dammit.paths import fuk_cache_dir, fuk_project_cache_dirs
 
-    return [str(fuk_cache_dir())]
+    return [str(fuk_cache_dir())] + [str(d) for d in fuk_project_cache_dirs()]
 
 
 def source_id(path: Path | str) -> str:
