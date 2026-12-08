@@ -20,7 +20,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { player, useAudition } from '../hooks/useAudition';
 import Waveform from '../components/Waveform';
 import EventTimeline from '../components/EventTimeline';
-import { Play, Pause, Sparkles, Trash, Upload, Refresh, Search, Similar, Eye } from '../components/Icons';
+import { Play, Pause, Sparkles, Trash, Upload, Refresh, Search, Similar, Eye, X } from '../components/Icons';
 
 const MODES = [
   { id: 'keep', label: 'Keep', help: 'Leave the original sound.' },
@@ -48,7 +48,7 @@ function Stem({ sid, name, label, duration }) {
   );
 }
 
-export default function MatchTab({ matchJob, startJob, onError }) {
+export default function MatchTab({ matchJob, startJob, onError, incoming, onIncomingDone }) {
   const [sources, setSources] = useState({ sources: [], separator: false, describer: null });
   const [sessions, setSessions] = useState([]);
   const [sid, setSid] = useLocalStorage('dammit_match_session', null);
@@ -56,6 +56,15 @@ export default function MatchTab({ matchJob, startJob, onError }) {
   const [selected, setSelected] = useState(null);       // event id, -1 = bed
   const [opts, setOpts] = useLocalStorage('dammit_match_opts', { separate: true, margin_db: 12, describe: true });
   const [query, setQuery] = useState('');
+  // A clip sent from FUK ("Send to DAMMIT"): {source} when found, {error} when not.
+  const [sent, setSent] = useState(null);
+  useEffect(() => {
+    if (!incoming) return;
+    api.findSource(incoming)
+      .then((s) => setSent({ source: s }))
+      .catch((e) => setSent({ error: e.message }))
+      .finally(() => onIncomingDone?.());
+  }, [incoming]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const audition = useAudition();
@@ -139,6 +148,28 @@ export default function MatchTab({ matchJob, startJob, onError }) {
           <div className="dm-card-header"><h4>New match</h4>
             <button className="dm-btn dm-btn-ghost dm-btn-icon" title="Rescan sources" onClick={refreshLists}><Refresh size={13} /></button>
           </div>
+          {sent && (
+            <div className={`dm-match-sent ${sent.error ? 'dm-match-sent--error' : ''}`}>
+              <div className="dm-match-sent-head">
+                <span className="dm-small dm-muted">Sent from FUK</span>
+                <button className="dm-btn dm-btn-ghost dm-btn-icon" title="Dismiss" onClick={() => setSent(null)}><X size={12} /></button>
+              </div>
+              {sent.error ? (
+                <div className="dm-small">{sent.error}</div>
+              ) : (
+                <div className="dm-match-source">
+                  <div className="dm-match-source-name" title={sent.source.prompt || sent.source.name}>
+                    <span>{sent.source.silent && <span className="dm-chip dm-chip--free dm-match-silent">silent</span>}{sent.source.name}</span>
+                    {sent.source.prompt && <span className="dm-muted dm-small">{sent.source.prompt}</span>}
+                  </div>
+                  <button className="dm-btn dm-btn-primary" disabled={running}
+                    onClick={() => { runAnalyze({ kind: 'av', id: sent.source.id, name: sent.source.name }); setSent(null); }}>
+                    Analyse
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <div
             className={`dm-gen-input ${dragOver ? 'dm-gen-input--over' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}

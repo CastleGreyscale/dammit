@@ -3,6 +3,14 @@
 All notable changes to DAMMIT. Releases are tagged `vX.Y.Z`; the release workflow
 publishes the section for that version as the GitHub release notes.
 
+## [Unreleased]
+
+### Added
+- **From FUK:** FUK's *Send to DAMMIT* opens the clip in the Match tab, ready to analyse. Renders made inside FUK projects are listed automatically: FUK shares its recently opened projects' render folders in `cuss.toml`, and they're always included alongside any `match.source_roots`.
+
+### Changed
+- *Also save next to the FUK generation* is on by default, so a FUK render's mix shows up in FUK's history. It only adds `_dammit` files; FUK's own are never touched.
+
 ## [0.1.2] - 2026-12-07
 
 ### Fixed

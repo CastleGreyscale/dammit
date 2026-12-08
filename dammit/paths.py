@@ -57,6 +57,18 @@ def models_root() -> Path:
     return shared_data_dir() / "models"
 
 
+def fuk_project_cache_dirs() -> list[Path]:
+    """Render folders of the FUK projects opened most recently, newest first.
+
+    FUK publishes them in cuss.toml ([apps.fuk] project_cache_dirs) whenever a
+    project is opened: a render made inside a project lands in that project's
+    own cache, not in FUK's project-less one, so Match needs both."""
+    from cuss import config
+
+    dirs = config.get("apps.fuk.project_cache_dirs") or []
+    return [Path(d).expanduser() for d in dirs if isinstance(d, str) and d]
+
+
 def fuk_cache_dir() -> Path:
     """FUK's project-less generations, which Match scans by default.
 

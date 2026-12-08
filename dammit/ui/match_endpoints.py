@@ -92,6 +92,16 @@ def setup_match_routes(app: FastAPI, *, service: MatchService, jobs: JobManager,
                 "describer": service.describer.health(),
                 "running": {k: v for k, v in jobs._exclusive.items() if k.startswith("match")}}
 
+    @app.get("/api/match/sources/find")
+    def find_source(path: str):
+        """FUK's "Send to DAMMIT": which listed source is this render?"""
+        found = service.find_source(path)
+        if not found:
+            raise HTTPException(404, "That clip isn't in DAMMIT's source folders. Open its project "
+                                     "in FUK once (FUK then shares the folder), or add the folder "
+                                     "to match.source_roots.")
+        return found
+
     @app.post("/api/match/upload")
     async def upload(file: UploadFile = File(...)):
         data = await file.read()
