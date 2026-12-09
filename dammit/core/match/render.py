@@ -172,7 +172,8 @@ def render_bed(effects: np.ndarray, sr: int, bed: dict[str, Any], events: list[d
     if d.get("blend", "replace") == "replace":
         mask = inside.astype(np.float32)
         k = np.ones(int(0.03 * sr), np.float32) / int(0.03 * sr)       # soften the edges
-        mask = np.convolve(mask, k, mode="same").astype(np.float32)
+        # float32 sums can land a hair over 1 (CPU-dependent order): it's a gain, so clip.
+        mask = np.clip(np.convolve(mask, k, mode="same"), 0.0, 1.0).astype(np.float32)
     return layer, mask, {"file_id": int(d["file_id"]), "gain_db": round(gain_db, 2),
                          "blend": d.get("blend", "replace"), "level": level}
 
