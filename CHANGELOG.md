@@ -5,6 +5,8 @@ publishes the section for that version as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-09
+
 ### Added
 - **From FUK:** FUK's *Send to DAMMIT* opens the clip in the Match tab, ready to analyse. Renders made inside FUK projects are listed automatically: FUK shares its recently opened projects' render folders in `cuss.toml`, and they're always included alongside any `match.source_roots`.
 - **AAF export for sound editors.** The Mix tab can add `edit.aaf` to an export. It opens in Pro Tools and Resolve/Fairlight with the render laid out as an editable session: dialogue, the original effects, the bed, every library sound as its own clip with handles, and generated takes. Audio is embedded, so it's one file to hand off.
