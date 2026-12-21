@@ -121,6 +121,12 @@ class DiffSynthBackend:
         os.environ["DIFFSYNTH_SKIP_DOWNLOAD"] = "TRUE"
         for var in ALLOC_CONF_VARS:
             os.environ.setdefault(var, "expandable_segments:True")
+        # One storage per tensor in DiffSynth 2.2's safetensors reader. Its
+        # default packs up to 1 GB of tensors into one slab, and VRAM management
+        # deep-copies offloaded layers, cloning the whole slab each time (3x
+        # slower steps in FUK; see FUK's _setup_diffsynth_env). Read at import,
+        # and pipelines import after this.
+        os.environ.setdefault("DIFFSYNTH_SAFETENSORS_IO_SEGMENT", "0")
         self._env_ready = True
 
     def pipeline_class(self, pipeline_name: str):

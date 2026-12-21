@@ -5,6 +5,9 @@ publishes the section for that version as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+- **DiffSynth-Studio 2.2.5** (was 2.1.9), the same version as FUK. Models load faster from disk: about 1.3× for LTX-2.5 in FUK's measurements. Installs gain one small dependency, `entropack`.
+
 ## [0.1.3] - 2026-12-09
 
 ### Added
