@@ -5,6 +5,11 @@ publishes the section for that version as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-24
+
+### Fixed
+- **`dammit update` failed on Windows** with "Unexpected UTF-8 BOM". The Windows installer saved the install record with a byte-order mark, which `update` couldn't read. The installer now saves it without one, and `update` reads either. Installs from earlier releases: run the installer one-liner again instead of `dammit update`.
+
 ## [0.1.4] - 2026-12-24
 
 ### Fixed
