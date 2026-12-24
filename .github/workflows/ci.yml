@@ -81,6 +81,7 @@ jobs:
           Write-Host $out
           if ($rc -ne 1) { throw "launcher with no Python: want exit 1, got $rc" }
           if ($out -notmatch "still won't start") { throw 'launcher with no Python: no explanation printed' }
+          exit 0  # the step otherwise ends with the deliberate failure's exit code
 
       - name: Lint
         run: uv run ruff check dammit tests install
