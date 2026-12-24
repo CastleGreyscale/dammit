@@ -120,16 +120,16 @@ Ok 'Environment ready'
 # -- Launcher, PATH, Start Menu -----------------------------------------------
 New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
 $Launcher = Join-Path $BinDir 'dammit.cmd'
-@"
-@echo off
-rem Written by the DAMMIT installer. Points at the current version; updates rewrite it.
-rem PYTHONUTF8: DAMMIT's JSON configs and library metadata are UTF-8; without UTF-8 mode
-rem Windows Python reads them as cp1252 and the UI shows mojibake.
-rem python -m, not the venv's dammit.exe: Windows Smart App Control can block that
-rem generated launcher (it's unique to each install, so it has no reputation).
-set PYTHONUTF8=1
-"$Dest\.venv\Scripts\python.exe" -m dammit.cli %*
-"@ | Set-Content -Encoding ASCII $Launcher
+# The launcher comes from the release (install\launcher.cmd: it checks Python
+# starts, and repairs a Smart App Control block with install\check_python.ps1).
+# Releases before 0.1.4 don't have it; they get the plain launcher.
+$Template = Join-Path $Dest 'install\launcher.cmd'
+if (Test-Path $Template) { $cmd = Get-Content -Raw $Template } else {
+    $cmd = "@echo off`r`nset PYTHONUTF8=1`r`n`"@DEST@\.venv\Scripts\python.exe`" -m @MODULE@.cli %*`r`n"
+}
+$cmd = $cmd.Replace('@DEST@', $Dest).Replace('@APP@', 'DAMMIT').Replace('@MODULE@', 'dammit')
+# cmd.exe wants CRLF; the template is stored with LF.
+Set-Content -Encoding ASCII -NoNewline -Path $Launcher -Value ($cmd -replace "`r?`n", "`r`n")
 Set-Content -Path (Join-Path $Root 'current') -Value $Version
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

@@ -5,6 +5,9 @@ publishes the section for that version as the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+- **Windows: DAMMIT starts again when Smart App Control blocks its Python.** Smart App Control can block a venv's `python.exe` that ran fine before ("An Application Control policy has blocked this file"), and keep blocking it for a while. The `dammit` launcher now checks that Python starts. If it doesn't, the launcher writes fresh copies of the Python files so Windows checks them again. If Windows still blocks it, the launcher says why and what to try, and waits for a key press so a Start Menu window doesn't close before you can read it. Installs get the new launcher with their next update.
+
 ### Changed
 - **DiffSynth-Studio 2.2.5** (was 2.1.9), the same version as FUK. Models load faster from disk: about 1.3× for LTX-2.5 in FUK's measurements. Installs gain one small dependency, `entropack`.
 
