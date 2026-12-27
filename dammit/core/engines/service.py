@@ -76,6 +76,13 @@ class GenerateService:
     def loaded(self) -> list[str]:
         return self._backend.loaded() if self._backend is not None else []
 
+    def on_gpu(self) -> list[str]:
+        return self._backend.on_gpu() if self._backend is not None else []
+
+    def free_gpu(self) -> None:
+        if self._backend is not None:
+            self._backend.free_gpu()
+
     def unload(self) -> list[str]:
         return self._backend.unload_all() if self._backend is not None else []
 

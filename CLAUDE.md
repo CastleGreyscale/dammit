@@ -59,6 +59,11 @@ do what FUK does.
   (alias `GenerationCancelled` for FUK-ported code) to cancel.
 - `gpu=True` jobs serialise on `JobManager.gpu_lock`. Scan and embed share the
   `index` exclusive slot (both write the catalog).
+- GPU models are kept loaded, and freed by `POST /unload` (FUK calls it before
+  its jobs) once nothing uses them: `core/gate.py`. `gpu=True` jobs hold the
+  gate; anything else touching a GPU model wraps it in `gate.use()` (the
+  embedder and vector store do). A new kept model goes in `_on_gpu`/`_free_gpu`
+  in the server.
 - Files are served by id only (catalog id, generation id, upload token) —
   never accept a client path to read.
 - Diffusion models: add an entry to `models.json` (FUK shape + `runner`,

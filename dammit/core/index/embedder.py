@@ -20,6 +20,8 @@ from typing import Any
 
 import numpy as np
 
+from dammit.core.gate import Gate
+
 CLAP_SR = 48_000
 
 
@@ -59,8 +61,10 @@ class ClapPreparer:
 
 class ClapEmbedder:
     def __init__(self, model_path: str, model_id: str, device: str = "auto",
-                 dtype: str = "fp16"):
+                 dtype: str = "fp16", gate: Gate | None = None):
         import torch
+
+        self.gate = gate or Gate()
 
         self.model_path = model_path
         self.model_id = model_id
@@ -96,11 +100,16 @@ class ClapEmbedder:
 
     @property
     def dim(self) -> int:
-        self.load()
-        return int(self._model.config.projection_dim)
+        with self.gate.use():
+            self.load()
+            return int(self._model.config.projection_dim)
 
     def embed_features(self, feats: dict[str, np.ndarray]) -> np.ndarray:
         """Features from ClapPreparer (any batch size) -> [n, dim] float32, unit norm."""
+        with self.gate.use():
+            return self._embed_features(feats)
+
+    def _embed_features(self, feats: dict[str, np.ndarray]) -> np.ndarray:
         import torch
 
         self.load()
@@ -115,6 +124,10 @@ class ClapEmbedder:
         return v.cpu().numpy()
 
     def embed_text(self, texts: Sequence[str]) -> np.ndarray:
+        with self.gate.use():
+            return self._embed_text(texts)
+
+    def _embed_text(self, texts: Sequence[str]) -> np.ndarray:
         import torch
 
         self.load()
@@ -137,9 +150,10 @@ class ClapEmbedder:
 class EmbedderHolder:
     """Lazily constructs the shared embedder (search and the embed job use one copy)."""
 
-    def __init__(self, cfg: dict[str, Any], log=print):
+    def __init__(self, cfg: dict[str, Any], log=print, gate: Gate | None = None):
         self.cfg = cfg
         self.log = log
+        self.gate = gate
         self._emb: ClapEmbedder | None = None
         self._lock = threading.Lock()
 
@@ -155,7 +169,7 @@ class EmbedderHolder:
                 path = ensure_model(self.model_id, self.cfg, log=self.log)
                 e = self.cfg["embed"]
                 self._emb = ClapEmbedder(path, self.model_id, e.get("device", "auto"),
-                                         e.get("dtype", "fp16"))
+                                         e.get("dtype", "fp16"), gate=self.gate)
             return self._emb
 
     def peek(self) -> ClapEmbedder | None:
