@@ -24,6 +24,7 @@ Differences from FUK, on purpose:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 import sys
 import threading
@@ -35,6 +36,7 @@ from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 
+from dammit.core.gate import Gate
 from dammit.core.task import JobCancelled, TaskContext
 
 CONSOLE_MAX = 500
@@ -86,7 +88,9 @@ class JobContext(TaskContext):
 
 
 class JobManager:
-    def __init__(self, log=None):
+    def __init__(self, log=None, gate: Gate | None = None):
+        # Held by gpu=True jobs: the models they use stay until they end.
+        self.gate = gate or Gate()
         self.jobs: dict[str, dict[str, Any]] = {}
         self.gpu_lock = threading.Lock()
         self._exclusive: dict[str, str] = {}
@@ -178,7 +182,8 @@ class JobManager:
                 have_gpu = True
             rec["status"] = "running"
             ctx.set_phase("starting")
-            result = fn(ctx)
+            with self.gate.use() if gpu else contextlib.nullcontext():
+                result = fn(ctx)
             rec["outputs"] = result or {}
             rec["progress"] = 1.0
             rec["phase"] = "complete"

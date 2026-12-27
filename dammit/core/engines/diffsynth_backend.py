@@ -264,6 +264,20 @@ class DiffSynthBackend:
     def loaded(self) -> list[str]:
         return list(self.pipelines)
 
+    def on_gpu(self) -> list[str]:
+        """Those kept whole on the GPU (preset "none": ACE-Step)."""
+        return [k for k, p in list(self.pipelines.items())
+                if not getattr(p, "vram_management_enabled", False)]
+
+    def free_gpu(self) -> None:
+        """Pipelines off the GPU: offloaded ones go back to RAM and stay cached
+        there; one kept whole on the GPU is dropped."""
+        with self.lock:
+            for k in self.on_gpu():
+                self._evict(k)
+            for pipe in self.pipelines.values():
+                self.release_pipeline_vram(pipe, log=self.log)
+
     @staticmethod
     def release_pipeline_vram(pipe, log=print) -> None:
         """Demote weights an aborted run left on the GPU.

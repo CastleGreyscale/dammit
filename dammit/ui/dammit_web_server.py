@@ -12,6 +12,7 @@ routes come from ``setup_<feature>_routes`` modules:
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import logging
 import os
@@ -29,10 +30,12 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from dammit import __version__
 from dammit.core.config import load_defaults
 from dammit.core.engines.service import GenerateService
+from dammit.core.gate import Gate
 from dammit.core.match.service import MatchService
 from dammit.core.mix.service import MixService
 from dammit.paths import CONFIG_DIR, UI_DIR
@@ -56,9 +59,10 @@ if not (CONFIG_DIR / "defaults.json").exists():
                 "defaults. Run `dammit setup` to create it.")
 
 CFG = load_defaults()
-jobs = JobManager(log=log)
+gate = Gate(lambda: _free_gpu())
+jobs = JobManager(log=log, gate=gate)
 install_output_capture(jobs)
-library = LibraryState(CFG, log=log.info)
+library = LibraryState(CFG, log=log.info, gate=gate)
 log.info("Index", f"catalog: {library.catalog.db_path}")
 log.info("Index", f"roots: {len(CFG['library_roots'])} configured")
 generator = GenerateService(CFG, catalog=library.catalog, log=log.info)
@@ -68,6 +72,30 @@ matcher = MatchService(CFG, library, generator, log=log.info)
 log.info("Match", f"sessions: {matcher.store.root}; demucs: "
          f"{'found' if matcher.separator.available else 'missing (matching the full mix)'}")
 mixer = MixService(CFG, matcher, log=log.info)
+
+
+def _on_gpu() -> list[str]:
+    """What is kept loaded on the GPU between uses."""
+    emb = library.embedders.peek()
+    return ((["clap"] if emb and emb.loaded else [])
+            + (["library vectors"] if library.store.matrix is not None else [])
+            + (["demucs"] if matcher.separator.loaded else [])
+            + generator.on_gpu())
+
+
+def _free_gpu() -> None:
+    # torch never imported: nothing was loaded, and importing takes seconds.
+    if "torch" not in sys.modules:
+        return
+    import torch
+
+    library.embedders.unload()
+    library.store.unload()
+    matcher.separator.unload()
+    generator.free_gpu()
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
 # GET polls / SSE streams to these paths are noise in the access log.
 _QUIET_ACCESS_PATHS = ("/api/progress/", "/api/status", "/api/library/peaks/",
@@ -100,7 +128,22 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": __version__}
+    return {"status": "ok", "app": "dammit", "version": __version__, "loaded": _on_gpu()}
+
+
+class UnloadRequest(BaseModel):
+    # Seconds to wait for a running job.
+    wait: float = Field(5.0, ge=0, le=60)
+
+
+@app.post("/unload")
+def unload(req: UnloadRequest | None = None):
+    """Free the GPU: every model let go of, once running work ends; loaded again
+    when next needed. FUK asks before each of its jobs (cuss's
+    docs/postprocess-api.md)."""
+    done = gate.unload((req or UnloadRequest()).wait)
+    # Not done: a job is still using them, and they go when it ends.
+    return {"done": done, "loaded": _on_gpu()}
 
 
 @app.get("/api/config/defaults")

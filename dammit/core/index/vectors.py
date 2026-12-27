@@ -23,11 +23,14 @@ from typing import Any
 
 import numpy as np
 
+from dammit.core.gate import Gate
 from dammit.core.index.catalog import Catalog
 
 
 class VectorStore:
-    def __init__(self, catalog: Catalog, model_id: str, device: str = "auto"):
+    def __init__(self, catalog: Catalog, model_id: str, device: str = "auto",
+                 gate: Gate | None = None):
+        self.gate = gate or Gate()
         self.catalog = catalog
         self.model_id = model_id
         self._device_pref = device
@@ -43,10 +46,17 @@ class VectorStore:
     def invalidate(self) -> None:
         self._dirty = True
 
+    def unload(self) -> None:
+        """Off the GPU; the next search loads it from the shards again."""
+        with self._lock:
+            self._dirty = True
+            self.matrix = self.row_file = self._log_nwin = None
+
     @property
     def size(self) -> int:
-        self.ensure_loaded()
-        return 0 if self.matrix is None else int(self.matrix.shape[0])
+        with self.gate.use():
+            self.ensure_loaded()
+            return 0 if self.matrix is None else int(self.matrix.shape[0])
 
     def ensure_loaded(self) -> None:
         if not self._dirty:
@@ -107,6 +117,10 @@ class VectorStore:
 
     # ------------------------------------------------------------------ query
     def file_vectors(self, file_id: int) -> np.ndarray:
+        with self.gate.use():
+            return self._file_vectors(file_id)
+
+    def _file_vectors(self, file_id: int) -> np.ndarray:
         self.ensure_loaded()
         if self.matrix is None:
             return np.zeros((0, 0), np.float32)
@@ -138,6 +152,11 @@ class VectorStore:
         A penalty of 0.03 lifted text P@10 from 0.56 to 0.66 (30 queries, with
         the query-template ensemble). It made no difference for audio->audio
         queries, so only text search passes it."""
+        with self.gate.use():
+            return self._search(queries, limit, allowed_file_ids, exclude_file_ids,
+                                length_penalty)
+
+    def _search(self, queries, limit, allowed_file_ids, exclude_file_ids, length_penalty):
         import torch
 
         self.ensure_loaded()

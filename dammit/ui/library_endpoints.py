@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from dammit.core import audio_io
 from dammit.core.config import load_defaults, resolve_index_dir, save_library_roots
+from dammit.core.gate import Gate
 from dammit.core.index.catalog import Catalog
 from dammit.core.index.embed_job import run_embedding
 from dammit.core.index.embedder import EmbedderHolder
@@ -43,16 +44,16 @@ _MEDIA_TYPES = {
 class LibraryState:
     """Everything the library routes share. Rebuilt pieces on config reload."""
 
-    def __init__(self, cfg: dict[str, Any] | None = None, log=print):
+    def __init__(self, cfg: dict[str, Any] | None = None, log=print, gate: Gate | None = None):
         self.log = log
         self.cfg = cfg or load_defaults()
         self.index_dir = resolve_index_dir(self.cfg)
         self.ucs: UcsTable = get_table()
         self.catalog = Catalog(self.index_dir / "catalog.sqlite", ucs=self.ucs)
         self.catalog.sync_roots(self.cfg["library_roots"])
-        self.embedders = EmbedderHolder(self.cfg, log=lambda m: log("CLAP", m))
+        self.embedders = EmbedderHolder(self.cfg, log=lambda m: log("CLAP", m), gate=gate)
         self.store = VectorStore(self.catalog, self.cfg["embed"]["model_id"],
-                                 self.cfg["embed"].get("device", "auto"))
+                                 self.cfg["embed"].get("device", "auto"), gate=gate)
         self.searcher = Searcher(self.catalog, self.cfg, self.embedders, self.store)
         self.playlists = Playlists(self.catalog)
         self.peaks_dir = self.index_dir / "peaks"

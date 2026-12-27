@@ -5,6 +5,9 @@ publishes the section for that version as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+- **DAMMIT makes room on the GPU for FUK.** Models stay loaded between uses: CLAP and the library's vectors after a search, Demucs after a match, ACE-Step after a generation. FUK now asks DAMMIT to let go of them before it runs a job (`POST /unload`), and they load again when next needed. A running DAMMIT job finishes first. Models that are offloaded to RAM (LTX-2.5) stay cached there.
+
 ## [0.1.5] - 2026-12-24
 
 ### Fixed

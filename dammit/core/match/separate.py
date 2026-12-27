@@ -47,6 +47,10 @@ class Separator:
                 self._model.eval()
             return self._model
 
+    @property
+    def loaded(self) -> bool:
+        return self._model is not None
+
     def unload(self) -> None:
         with self._lock:
             self._model = None
