@@ -13,7 +13,7 @@ python3 -m http.server -d web 8080    # then open http://127.0.0.1:8080
 | `index.html` | The page. Canonical and `og:url` assume `https://dammit-ai.io/`, so confirm the domain before deploying. |
 | `css/header.css` | Header, nav and the **Sisters** menu (links to fuk-ai.io; add new siblings as more `.sister` entries). |
 | `css/landing.css` | Everything else. Tokens are at the top. |
-| `js/landing.js` | Reveal-on-scroll, copy button, sisters menu, and the three demos. |
+| `js/landing.js` | Reveal-on-scroll, copy button, sisters menu, the three demos, and `tieTail`, which keeps the last line of a text block from being one or two words. |
 | `images/` | `dammit_mark.svg` (same as the app icon), `sisters/` (FUK's, WTF's and the CUSS marks, copied from the CUSS site's `web/images/`). |
 
 ## The demos
