@@ -32,3 +32,6 @@ outputs/
 # Editor / local
 .claude/settings.local.json
 .DS_Store
+
+# The share picture lives on the site, not in git
+/web/images/og_img.png
