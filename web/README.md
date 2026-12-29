@@ -14,7 +14,7 @@ python3 -m http.server -d web 8080    # then open http://127.0.0.1:8080
 | `css/header.css` | Header, nav and the **Sisters** menu (links to fuk-ai.io; add new siblings as more `.sister` entries). |
 | `css/landing.css` | Everything else. Tokens are at the top. |
 | `js/landing.js` | Reveal-on-scroll, copy button, sisters menu, the three demos, and `tieTail`, which keeps the last line of a text block from being one or two words. |
-| `images/` | `dammit_mark.svg` (same as the app icon), `sisters/` (FUK's, WTF's and the CUSS marks, copied from the CUSS site's `web/images/`). |
+| `images/` | `dammit_mark.svg` (same as the app icon), `og_img.png` (1200x630 share picture for links), `sisters/` (FUK's, WTF's and the CUSS marks, copied from the CUSS site's `web/images/`). |
 
 ## The demos
 
